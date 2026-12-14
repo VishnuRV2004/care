@@ -1,0 +1,180 @@
+import { ChevronsUpDown as CaretSortIcon } from "lucide-react";
+import React, { useEffect, useRef, useState } from "react";
+
+import { cn } from "@/lib/utils";
+
+import { Button } from "@/components/ui/button";
+import {
+  Drawer,
+  DrawerContent,
+  DrawerTitle,
+  DrawerTrigger,
+} from "@/components/ui/drawer";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+
+import { ValueSetPickerSearch } from "@/components/Questionnaire/ValueSetPickerSearch";
+
+import useBreakpoints from "@/hooks/useBreakpoints";
+
+import { Code } from "@/types/base/code/code";
+import { useTranslation } from "react-i18next";
+
+type ButtonProps = Omit<React.ComponentProps<typeof Button>, keyof Props>;
+
+interface Props {
+  system: string;
+  /** Pins the lookup to one exact valueset, bypassing slug resolution. */
+  valuesetId?: string;
+  value?: Code | null;
+  onSelect: (value: Code) => void;
+  placeholder?: string;
+  count?: number;
+  searchPostFix?: string;
+  hideTrigger?: boolean;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  showCode?: boolean;
+  title?: string;
+  closeOnSelect?: boolean;
+  mobileTrigger?: React.ReactNode;
+  /** Mobile only: rendered inside the drawer content, so a drawer it holds nests on top. */
+  drawerChildren?: React.ReactNode;
+  /** Always render the drawer, even at widths where this would be a popover. */
+  drawerOnly?: boolean;
+}
+
+export default function ValueSetSelect({
+  system,
+  valuesetId,
+  value,
+  onSelect,
+  placeholder = "Search...",
+  count = 10,
+  searchPostFix = "",
+  hideTrigger = false,
+  open: controlledOpen,
+  onOpenChange: onControlledOpenChange,
+  closeOnSelect = true,
+  showCode = false,
+  title,
+  mobileTrigger,
+  drawerChildren,
+  drawerOnly = false,
+  ...props
+}: Props & ButtonProps) {
+  const { t } = useTranslation();
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
+  const open = controlledOpen ?? uncontrolledOpen;
+  const setOpen = onControlledOpenChange ?? setUncontrolledOpen;
+  const isMobile = useBreakpoints({ default: true, sm: false }) || drawerOnly;
+  const inputRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (open && isMobile) {
+      const timer = setTimeout(() => {
+        inputRef.current?.focus();
+      }, 200);
+      return () => clearTimeout(timer);
+    }
+  }, [open, isMobile]);
+  const searchContent = (
+    <ValueSetPickerSearch
+      key={String(open)}
+      inputRef={inputRef}
+      system={system}
+      valuesetId={valuesetId}
+      onSelect={(selected) => {
+        onSelect(selected);
+        if (closeOnSelect) {
+          setOpen(false);
+        } else if (!isMobile) {
+          inputRef.current?.focus();
+        }
+      }}
+      placeholder={placeholder}
+      count={count}
+      searchPostFix={searchPostFix}
+      showCode={showCode}
+      title={title}
+    />
+  );
+
+  if (isMobile && !hideTrigger) {
+    return (
+      <Drawer open={open} onOpenChange={setOpen}>
+        <DrawerTrigger asChild>
+          {mobileTrigger ? (
+            mobileTrigger
+          ) : (
+            <Button
+              variant="white"
+              role="combobox"
+              className={cn(
+                "w-full flex justify-between whitespace-normal text-left font-normal border-gray-300 shadow-xs",
+                !value?.display && "text-gray-500 hover:bg-white",
+              )}
+              {...props}
+            >
+              <span>
+                {value?.display || placeholder}
+                {value?.display && showCode && (
+                  <span className="text-xs ml-1">({value?.code})</span>
+                )}
+              </span>
+              <CaretSortIcon className="ml-2 size-4 shrink-0 opacity-50" />
+            </Button>
+          )}
+        </DrawerTrigger>
+
+        <DrawerContent height="fixed">
+          <DrawerTitle className="sr-only">
+            {title || t("select_value")}
+          </DrawerTitle>
+          {searchContent}
+          {drawerChildren}
+        </DrawerContent>
+      </Drawer>
+    );
+  }
+
+  if (hideTrigger) {
+    return searchContent;
+  }
+
+  return (
+    <>
+      <Popover open={open} onOpenChange={setOpen} modal={true}>
+        <PopoverTrigger asChild>
+          <Button
+            type="button"
+            variant="white"
+            role="combobox"
+            className={cn(
+              "flex justify-between truncate font-normal border-gray-300 shadow-xs",
+              !value?.display && "text-gray-500 hover:bg-white",
+            )}
+            {...props}
+          >
+            <span className="truncate">
+              {value?.display || placeholder}
+              {value?.display && showCode && (
+                <span className="text-xs ml-1">({value?.code})</span>
+              )}
+            </span>
+            <CaretSortIcon className="ml-2 size-4 shrink-0 opacity-50" />
+          </Button>
+        </PopoverTrigger>
+        <PopoverContent
+          className="transition-all w-150 p-0 overflow-clip"
+          align="start"
+        >
+          {searchContent}
+        </PopoverContent>
+      </Popover>
+    </>
+  );
+}
