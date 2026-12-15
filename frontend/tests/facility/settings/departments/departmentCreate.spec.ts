@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker";
 import { expect, test, type Page } from "@playwright/test";
+import { expectAndDismissToast } from "tests/helper/ui";
 import { getFacilityId } from "tests/support/facilityId";
 
 test.use({ storageState: "tests/.auth/user.json" });
@@ -50,11 +51,7 @@ test.describe("Department/Team Creation", () => {
   }
 
   async function verifyOrganizationCreated(page: Page) {
-    await expect(
-      page
-        .locator("li[data-sonner-toast]")
-        .getByText("Organization created successfully"),
-    ).toBeVisible({ timeout: 10000 });
+    await expectAndDismissToast(page, "Organization created successfully");
   }
 
   async function createOrganization(

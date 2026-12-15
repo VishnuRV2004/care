@@ -12,7 +12,7 @@ import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Collapsible,
@@ -948,99 +948,105 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
           onOpenChange={setIsOpen}
           key={diagnosis.id || `diagnosis-${diagnosis.code.code}`}
         >
-          <CollapsibleTrigger asChild nativeButton={false}>
-            <CardHeader
-              className={cn(
-                "p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
-                {
-                  "bg-gray-200 border border-gray-300": !isOpen,
-                },
-              )}
-            >
-              <div className="flex flex-col space-y-1">
-                <div className="flex items-center justify-between">
-                  <div className="flex-1 min-w-0">
-                    <div className="flex flex-wrap items-start gap-1">
-                      <CardTitle
-                        className="text-base text-gray-950 break-words"
-                        title={diagnosis.code.display}
-                      >
-                        <span className="mr-2">{diagnosis.code.display}</span>
-                        <div
-                          className={cn(
-                            "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap bg-gray-100 text-gray-700",
-                          )}
-                        >
-                          {t(`Diagnosis_${diagnosis.category}__title`)}
-                        </div>
-                      </CardTitle>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-2 ml-2 shrink-0">
-                    {isOpen && (
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        disabled={
-                          disabled ||
-                          diagnosis.verification_status === "entered_in_error"
-                        }
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onRemove?.();
-                        }}
-                        className="h-10 w-10 p-4 border border-gray-400 bg-white shadow text-destructive"
-                      >
-                        <MinusCircledIcon className="h-5 w-5" />
-                      </Button>
-                    )}
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-10 w-10 border border-gray-400 bg-white shadow p-4"
+          <CardHeader
+            className={cn(
+              "relative p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
+              {
+                "bg-gray-200 border border-gray-300": !isOpen,
+              },
+            )}
+          >
+            <CollapsibleTrigger
+              aria-label={`${t(isOpen ? "collapse" : "expand")}: ${diagnosis.code.display ?? ""}`}
+              className="absolute inset-0 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+            />
+            <div className="pointer-events-none flex flex-col space-y-1">
+              <div className="flex items-center justify-between">
+                <div className="flex-1 min-w-0">
+                  <div className="flex flex-wrap items-start gap-1">
+                    <CardTitle
+                      className="text-base text-gray-950 break-words"
+                      title={diagnosis.code.display}
                     >
-                      {isOpen ? (
-                        <ChevronsDownUp className="h-5 w-5" />
-                      ) : (
-                        <ChevronsUpDown className="h-5 w-5" />
-                      )}
-                    </Button>
+                      <span className="mr-2">{diagnosis.code.display}</span>
+                      <div
+                        className={cn(
+                          "inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium whitespace-nowrap bg-gray-100 text-gray-700",
+                        )}
+                      >
+                        {t(`Diagnosis_${diagnosis.category}__title`)}
+                      </div>
+                    </CardTitle>
                   </div>
                 </div>
-                {!isOpen && (
-                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
-                    {isCodePresent(diagnosis.body_site) && (
-                      <>
-                        <span>{diagnosis.body_site.display}</span>
-                        <span className="text-gray-300">|</span>
-                      </>
+                <div className="flex items-center gap-2 ml-2 shrink-0">
+                  {isOpen && (
+                    <Button
+                      aria-label={t("remove_diagnosis")}
+                      variant="ghost"
+                      size="icon"
+                      disabled={
+                        disabled ||
+                        diagnosis.verification_status === "entered_in_error"
+                      }
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onRemove?.();
+                      }}
+                      className="relative z-10 pointer-events-auto disabled:pointer-events-auto h-10 w-10 p-4 border border-gray-400 bg-white shadow text-destructive"
+                    >
+                      <MinusCircledIcon className="h-5 w-5" />
+                    </Button>
+                  )}
+                  <span
+                    aria-hidden
+                    className={cn(
+                      buttonVariants({ variant: "ghost", size: "icon" }),
+                      "h-10 w-10 border border-gray-400 bg-white shadow p-4",
                     )}
-                    <span>
-                      {t("diagnosed_on")}{" "}
-                      {diagnosis.onset?.onset_datetime
-                        ? format(
-                            new Date(diagnosis.onset.onset_datetime),
-                            "MMMM d, yyyy",
-                          )
-                        : ""}
-                    </span>
-                    <span className="text-gray-300">|</span>
-                    <span>{t(diagnosis.clinical_status)}</span>
-                    <span className="text-gray-300">|</span>
-                    <span>{t(diagnosis.verification_status)}</span>
-                    {diagnosis.severity && (
-                      <>
-                        <span className="text-gray-300">|</span>
-                        <Badge variant="outline" className="py-0 font-medium">
-                          {t(diagnosis.severity)}
-                        </Badge>
-                      </>
+                  >
+                    {isOpen ? (
+                      <ChevronsDownUp className="h-5 w-5" />
+                    ) : (
+                      <ChevronsUpDown className="h-5 w-5" />
                     )}
-                  </div>
-                )}
+                  </span>
+                </div>
               </div>
-            </CardHeader>
-          </CollapsibleTrigger>
+              {!isOpen && (
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-gray-500">
+                  {isCodePresent(diagnosis.body_site) && (
+                    <>
+                      <span>{diagnosis.body_site.display}</span>
+                      <span className="text-gray-300">|</span>
+                    </>
+                  )}
+                  <span>
+                    {t("diagnosed_on")}{" "}
+                    {diagnosis.onset?.onset_datetime
+                      ? format(
+                          new Date(diagnosis.onset.onset_datetime),
+                          "MMMM d, yyyy",
+                        )
+                      : ""}
+                  </span>
+                  <span className="text-gray-300">|</span>
+                  <span>{t(diagnosis.clinical_status)}</span>
+                  <span className="text-gray-300">|</span>
+                  <span>{t(diagnosis.verification_status)}</span>
+                  {diagnosis.severity && (
+                    <>
+                      <span className="text-gray-300">|</span>
+                      <Badge variant="outline" className="py-0 font-medium">
+                        {t(diagnosis.severity)}
+                      </Badge>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
+          </CardHeader>
+
           <CollapsibleContent>
             <CardContent className="p-3 pt-2 space-y-3 rounded-lg bg-gray-50">
               <DiagnosisDetailsForm

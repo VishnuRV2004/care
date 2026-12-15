@@ -102,7 +102,7 @@ jobs:
         working-directory: frontend
         run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/2 --workers=2 --reporter=line
       - name: Run source-module browser regressions
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && matrix.shard == 1 }}
         working-directory: frontend
         run: npx playwright test --project=vite-modules --workers=1 --reporter=line
       - name: Upload browser failure evidence

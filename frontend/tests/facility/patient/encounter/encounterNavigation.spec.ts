@@ -13,7 +13,18 @@ import type {
 } from "@/types/scheduling/schedule";
 import type { TokenStatus } from "@/types/tokens/token/token";
 
-test.use({ storageState: "tests/.auth/user.json" });
+test.use({
+  storageState: "tests/.auth/user.json",
+  // The Scan control opens the camera. Use a permitted synthetic stream so
+  // headless camera failures cannot leave a toast over the mobile Back button.
+  permissions: ["camera"],
+  launchOptions: {
+    args: [
+      "--use-fake-device-for-media-stream",
+      "--use-fake-ui-for-media-stream",
+    ],
+  },
+});
 
 test.describe("Encounter navigation", () => {
   test.describe.configure({ mode: "serial" });
@@ -615,6 +626,17 @@ test.describe("Encounter navigation", () => {
           await expect(
             page.getByRole("dialog", { name: "Scan Patient QR Code" }),
           ).toBeVisible();
+          await expect
+            .poll(() =>
+              page
+                .getByRole("dialog", { name: "Scan Patient QR Code" })
+                .locator("video")
+                .evaluate(
+                  (video: HTMLVideoElement) =>
+                    video.readyState >= video.HAVE_CURRENT_DATA,
+                ),
+            )
+            .toBe(true);
           expect(writes).toHaveLength(0);
           await page.keyboard.press("Escape");
           await expect(page.getByRole("dialog")).toBeHidden();

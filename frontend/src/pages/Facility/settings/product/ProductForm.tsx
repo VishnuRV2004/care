@@ -76,7 +76,7 @@ const formSchema = z.object({
       lot_number: z.string().optional(),
     })
     .required(),
-  expiration_date: z.date(),
+  expiration_date: z.date().optional(),
   standard_pack_size: z.number().min(0).optional(),
   purchase_price: zodDecimal({ min: 0 }).optional().nullable(),
 });
@@ -232,7 +232,7 @@ export function ProductFormContent({
             expiration_date: existingData.expiration_date
               ? new Date(existingData.expiration_date)
               : undefined,
-            standard_pack_size: existingData.standard_pack_size,
+            standard_pack_size: existingData.standard_pack_size ?? undefined,
             purchase_price:
               existingData.purchase_price != null
                 ? round(existingData.purchase_price)
@@ -281,7 +281,7 @@ export function ProductFormContent({
       ...data,
       expiration_date: data.expiration_date
         ? format(data.expiration_date, "yyyy-MM-dd")
-        : undefined,
+        : null,
     };
     if (isEditMode && productId) {
       const updatePayload: ProductUpdate = {
@@ -291,7 +291,7 @@ export function ProductFormContent({
         expiration_date: formattedData.expiration_date,
         charge_item_definition: formattedData.charge_item_definition,
         product_knowledge: formattedData.product_knowledge,
-        standard_pack_size: formattedData.standard_pack_size,
+        standard_pack_size: formattedData.standard_pack_size ?? null,
         purchase_price: formattedData.purchase_price ?? undefined,
         extensions: {},
       };
@@ -303,7 +303,7 @@ export function ProductFormContent({
         expiration_date: formattedData.expiration_date,
         product_knowledge: formattedData.product_knowledge,
         charge_item_definition: formattedData.charge_item_definition,
-        standard_pack_size: formattedData.standard_pack_size,
+        standard_pack_size: formattedData.standard_pack_size ?? null,
         purchase_price: formattedData.purchase_price ?? undefined,
         extensions: {},
       };
@@ -393,7 +393,7 @@ export function ProductFormContent({
               name="expiration_date"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel aria-required>{t("expiration_date")}</FormLabel>
+                  <FormLabel>{t("expiration_date")}</FormLabel>
                   <FormControl>
                     <Input
                       {...field}
@@ -402,7 +402,9 @@ export function ProductFormContent({
                         field.value ? format(field.value, "yyyy-MM-dd") : ""
                       }
                       onChange={(e) => {
-                        field.onChange(new Date(e.target.value));
+                        field.onChange(
+                          e.target.value ? new Date(e.target.value) : undefined,
+                        );
                       }}
                       className="w-full"
                     />

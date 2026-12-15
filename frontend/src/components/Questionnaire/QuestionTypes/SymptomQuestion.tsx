@@ -14,7 +14,7 @@ import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Collapsible,
@@ -446,76 +446,82 @@ const SymptomRow = React.memo(function SymptomRow({
             onOpenChange={setIsOpen}
             key={symptom.id || `symptom-${symptom.code.code}-${index}`}
           >
-            <CollapsibleTrigger asChild nativeButton={false}>
-              <CardHeader
-                className={cn(
-                  "p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
-                  {
-                    "bg-gray-200 border border-gray-300": !isOpen,
-                  },
-                )}
-              >
-                <div className="flex flex-col space-y-1">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1 min-w-0 mr-2">
-                      <CardTitle
-                        className="text-base text-gray-950 break-words"
-                        title={symptom.code.display}
-                      >
-                        {symptom.code.display}
-                      </CardTitle>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {isOpen && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          disabled={
-                            disabled ||
-                            symptom.verification_status === "entered_in_error"
-                          }
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemove();
-                          }}
-                          className="h-10 w-10 p-4 border border-gray-400 bg-white shadow text-destructive"
-                        >
-                          <MinusCircledIcon className="size-5" />
-                        </Button>
-                      )}
+            <CardHeader
+              className={cn(
+                "relative p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
+                {
+                  "bg-gray-200 border border-gray-300": !isOpen,
+                },
+              )}
+            >
+              <CollapsibleTrigger
+                aria-label={`${t(isOpen ? "collapse" : "expand")}: ${symptom.code.display ?? ""}`}
+                className="absolute inset-0 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              />
+              <div className="pointer-events-none flex flex-col space-y-1">
+                <div className="flex items-center justify-between">
+                  <div className="flex-1 min-w-0 mr-2">
+                    <CardTitle
+                      className="text-base text-gray-950 break-words"
+                      title={symptom.code.display}
+                    >
+                      {symptom.code.display}
+                    </CardTitle>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isOpen && (
                       <Button
+                        aria-label={t("remove_symptom")}
                         variant="ghost"
                         size="icon"
-                        className="h-10 w-10 border border-gray-400 bg-white shadow p-4 pointer-events-none"
+                        disabled={
+                          disabled ||
+                          symptom.verification_status === "entered_in_error"
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRemove();
+                        }}
+                        className="relative z-10 pointer-events-auto disabled:pointer-events-auto h-10 w-10 p-4 border border-gray-400 bg-white shadow text-destructive"
                       >
-                        {isOpen ? (
-                          <ChevronsDownUp className="size-5" />
-                        ) : (
-                          <ChevronsUpDown className="size-5" />
-                        )}
+                        <MinusCircledIcon className="size-5" />
                       </Button>
-                    </div>
+                    )}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        buttonVariants({ variant: "ghost", size: "icon" }),
+                        "h-10 w-10 border border-gray-400 bg-white shadow p-4 pointer-events-none",
+                      )}
+                    >
+                      {isOpen ? (
+                        <ChevronsDownUp className="size-5" />
+                      ) : (
+                        <ChevronsUpDown className="size-5" />
+                      )}
+                    </span>
                   </div>
-                  {!isOpen && (
-                    <div className="text-sm mt-1 text-gray-600">
-                      {isCodePresent(symptom.body_site) &&
-                        `${symptom.body_site.display} · `}
-                      Onset{" "}
-                      {symptom.onset?.onset_datetime
-                        ? format(
-                            new Date(symptom.onset.onset_datetime),
-                            "MMMM d, yyyy",
-                          )
-                        : ""}
-                      {" · "}
-                      {t(symptom.clinical_status)}
-                      {" · "}
-                      {t(symptom.severity)} {t("severity")}
-                    </div>
-                  )}
                 </div>
-              </CardHeader>
-            </CollapsibleTrigger>
+                {!isOpen && (
+                  <div className="text-sm mt-1 text-gray-600">
+                    {isCodePresent(symptom.body_site) &&
+                      `${symptom.body_site.display} · `}
+                    Onset{" "}
+                    {symptom.onset?.onset_datetime
+                      ? format(
+                          new Date(symptom.onset.onset_datetime),
+                          "MMMM d, yyyy",
+                        )
+                      : ""}
+                    {" · "}
+                    {t(symptom.clinical_status)}
+                    {" · "}
+                    {t(symptom.severity)} {t("severity")}
+                  </div>
+                )}
+              </div>
+            </CardHeader>
+
             <CollapsibleContent>
               <CardContent className="p-3 pt-2 space-y-3 rounded-lg bg-gray-50">
                 <div>
