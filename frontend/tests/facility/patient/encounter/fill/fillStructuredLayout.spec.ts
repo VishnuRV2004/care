@@ -241,7 +241,14 @@ for (const width of [1440, 390]) {
                   .getByText(`Populated ${type} medication`, { exact: true })
                   .filter({ visible: true });
           await expect(medicationLabel).toBeVisible();
-          if (width < 1024) await medicationLabel.click();
+          if (width < 1024) {
+            // The card's toggle is a button laid over its header, so click
+            // that instead of the title text underneath it.
+            await block(type)
+              .locator('[data-slot="collapsible-trigger"]')
+              .first()
+              .click();
+          }
           const note = block(type).getByPlaceholder("Enter additional notes", {
             exact: true,
           });

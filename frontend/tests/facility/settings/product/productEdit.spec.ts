@@ -3,7 +3,13 @@ import { expect, test } from "@playwright/test";
 import { getApiHeaders, getApiUrl } from "tests/helper/utils";
 import { getFacilityId } from "tests/support/facilityId";
 
-test.use({ storageState: "tests/.auth/user.json" });
+test.use({
+  storageState: "tests/.auth/user.json",
+  // The backend stores an expiry date as midnight in its own time zone
+  // (Asia/Kolkata) and the form shows it in the browser's zone, so a browser
+  // west of the backend sees the previous day. Match the backend here.
+  timezoneId: "Asia/Kolkata",
+});
 
 test.describe("Product Edit", () => {
   let facilityId: string;
