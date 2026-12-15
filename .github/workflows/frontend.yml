@@ -73,6 +73,7 @@ jobs:
           const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
           const key = { ...privateKey.export({ format: "jwk" }), kid: "hms-ci", use: "sig", alg: "RS256" };
           const encoded = Buffer.from(JSON.stringify({ keys: [key] })).toString("base64");
+          console.log(`::add-mask::${encoded}`);
           appendFileSync(process.env.GITHUB_ENV, `JWKS_BASE64=${encoded}\n`);
           JS
       - name: Start isolated backend dependencies
@@ -81,7 +82,8 @@ jobs:
         run: |
           docker compose run --rm --no-deps backend python manage.py migrate --noinput
           docker compose run --rm --no-deps backend python manage.py load_fixtures
-          docker compose up -d --wait backend celery
+          docker compose up -d --wait backend
+          docker compose up -d celery
       - name: Install frontend dependencies and Chromium
         working-directory: frontend
         run: |
