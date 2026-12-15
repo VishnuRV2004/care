@@ -133,7 +133,11 @@ def lock_create_appointment(token_slot, patient, created_by, note):
         # Database locks live until the outer transaction commits, including a
         # reschedule. Refresh the slot only after serializing resource mutations.
         SchedulableResource.objects.select_for_update().get(pk=token_slot.resource_id)
-        token_slot = TokenSlot.objects.select_for_update().get(pk=token_slot.pk)
+        try:
+            token_slot = TokenSlot.objects.select_for_update().get(pk=token_slot.pk)
+        except TokenSlot.DoesNotExist as e:
+            # The schedule or availability was removed while this booking waited.
+            raise ValidationError("Slot is no longer available") from e
         if token_slot.end_datetime < timezone.now():
             raise ValidationError("Slot is already past")
         if token_slot.allocated >= token_slot.availability.tokens_per_slot:

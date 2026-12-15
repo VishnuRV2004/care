@@ -1,4 +1,4 @@
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import ThreadPoolExecutor, wait
 from datetime import timedelta
 from threading import Event
 
@@ -248,3 +248,73 @@ class AppointmentAllocationConcurrencyTests(TransactionTestCase):
             TokenSlotBaseSpec.serialize(self.slot).to_json()["availability"]["id"],
             str(self.availability.external_id),
         )
+
+    def delete_schedule(self):
+        client = APIClient()
+        client.force_authenticate(user=self.user)
+        response = client.delete(
+            reverse(
+                "schedule-detail",
+                kwargs={
+                    "facility_external_id": self.facility.external_id,
+                    "external_id": self.availability.schedule.external_id,
+                },
+            )
+        )
+        return response.status_code
+
+    def delete_availability(self):
+        client = APIClient()
+        client.force_authenticate(user=self.user)
+        response = client.delete(
+            reverse(
+                "schedule-availability-detail",
+                kwargs={
+                    "facility_external_id": self.facility.external_id,
+                    "schedule_external_id": self.availability.schedule.external_id,
+                    "external_id": self.availability.external_id,
+                },
+            )
+        )
+        return response.status_code
+
+    def assert_delete_waits_for_uncommitted_booking(self, delete):
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            with transaction.atomic():
+                self.book()
+                future = executor.submit(self.run_in_another_connection, delete)
+                # The delete must not decide while the booking can still commit.
+                wait([future], timeout=1)
+                self.assertFalse(future.done())
+            self.assertEqual(future.result(timeout=10), 400)
+        self.assertTrue(TokenSlot.objects.filter(pk=self.slot.pk).exists())
+        self.assert_allocation(self.slot, 1)
+
+    def test_availability_delete_waits_for_uncommitted_booking(self):
+        self.assert_delete_waits_for_uncommitted_booking(self.delete_availability)
+
+    def test_schedule_delete_waits_for_uncommitted_booking(self):
+        self.assert_delete_waits_for_uncommitted_booking(self.delete_schedule)
+
+    def test_booking_waits_for_uncommitted_availability_delete(self):
+        stale = TokenSlot.objects.get(pk=self.slot.pk)
+        with ThreadPoolExecutor(max_workers=1) as executor:
+            with transaction.atomic():
+                self.assertEqual(self.delete_availability(), 204)
+                future = executor.submit(
+                    self.run_in_another_connection, lambda: self.book(stale)
+                )
+                wait([future], timeout=1)
+                self.assertFalse(future.done())
+            with self.assertRaisesMessage(
+                ValidationError, "Slot is no longer available"
+            ):
+                future.result(timeout=10)
+        self.assertFalse(TokenBooking.objects.filter(token_slot_id=stale.pk).exists())
+
+    def test_booking_a_removed_slot_is_rejected(self):
+        stale = TokenSlot.objects.get(pk=self.slot.pk)
+        self.assertEqual(self.delete_schedule(), 204)
+        with self.assertRaisesMessage(ValidationError, "Slot is no longer available"):
+            self.book(stale)
+        self.assertFalse(TokenBooking.objects.filter(token_slot_id=stale.pk).exists())
