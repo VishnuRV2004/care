@@ -21,7 +21,7 @@ env:
 jobs:
   quality:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 40
+    timeout-minutes: 60
     defaults:
       run:
         working-directory: frontend
@@ -44,7 +44,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        # Same shard count as the upstream frontend suite. Each shard has its
+        # own database, and some inherited specs only pass when the specs they
+        # share data with run in another shard (for example the undated
+        # products of externalDeliveryEdit and the first-row pick of productEdit).
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
     env:
       COMPOSE_FILE: docker-compose.yaml:frontend/.github/runner-files/docker-compose.ci.yaml
       CARE_IMAGE: care-hms-ci:local
@@ -100,7 +104,7 @@ jobs:
           --workers=2 --reporter=line
       - name: Run browser workflows
         working-directory: frontend
-        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/2 --workers=2 --reporter=line
+        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/8 --workers=2 --reporter=line
       - name: Run source-module browser regressions
         if: matrix.shard == 1
         working-directory: frontend
