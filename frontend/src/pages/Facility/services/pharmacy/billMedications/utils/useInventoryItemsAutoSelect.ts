@@ -66,6 +66,7 @@ export const useInventoryItemsAutoSelect = ({
   });
 
   const applyAutomaticSelection = useEffectEvent((items: InventoryRead[]) => {
+    if (!quantity || !canAutoSelectInventoryItems) return;
     onSelect(selectLots(items, decimal(quantity)));
   });
 

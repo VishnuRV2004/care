@@ -92,7 +92,13 @@ const invoiceBase = {
   payment_terms: "",
 } as InvoiceRead;
 
-function AutoStock({ initiallyManual }: { initiallyManual: boolean }) {
+function AutoStock({
+  initiallyManual,
+  withoutQuantity = false,
+}: {
+  initiallyManual: boolean;
+  withoutQuantity?: boolean;
+}) {
   const [lots, setLots] = useState<LotSelection[]>(
     initiallyManual
       ? [{ item: manualLot, quantity: "2", autoSelected: false }]
@@ -106,15 +112,17 @@ function AutoStock({ initiallyManual }: { initiallyManual: boolean }) {
     facilityId: "synthetic-facility",
     locationId: "synthetic-location",
     productKnowledge: product,
-    dosageInstructions: [
-      {
-        as_needed_boolean: true,
-        dose_and_rate: {
-          type: "ordered",
-          dose_quantity: { value: "105", unit: product.base_unit },
-        },
-      },
-    ],
+    dosageInstructions: withoutQuantity
+      ? []
+      : [
+          {
+            as_needed_boolean: true,
+            dose_and_rate: {
+              type: "ordered",
+              dose_quantity: { value: "105", unit: product.base_unit },
+            },
+          },
+        ],
     onSelect: setLots,
     enabled: lots.every((lot) => lot.autoSelected),
   });
@@ -211,8 +219,13 @@ function Billing({ refund }: { refund: boolean }) {
 }
 function Fixture() {
   const kind = new URLSearchParams(location.search).get("case");
-  if (kind === "auto" || kind === "auto-manual")
-    return <AutoStock initiallyManual={kind === "auto-manual"} />;
+  if (kind === "auto" || kind === "auto-manual" || kind === "auto-no-quantity")
+    return (
+      <AutoStock
+        initiallyManual={kind !== "auto"}
+        withoutQuantity={kind === "auto-no-quantity"}
+      />
+    );
   if (kind === "stock" || kind === "stock-selected")
     return <ManualStock initiallySelected={kind === "stock-selected"} />;
   if (kind === "payment" || kind === "refund")

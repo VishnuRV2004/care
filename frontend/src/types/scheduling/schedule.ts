@@ -145,6 +145,7 @@ export interface ScheduleExceptionCreateRequest {
 export interface TokenSlot {
   id: string;
   availability: {
+    id: string;
     name: string;
     tokens_per_slot: number;
     schedule: {

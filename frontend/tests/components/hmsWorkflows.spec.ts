@@ -71,6 +71,22 @@ function inventory(index: number) {
   };
 }
 
+test("unknown dosage quantity leaves manual lots untouched and sends no auto-selection request", async ({
+  page,
+}) => {
+  const requests: string[] = [];
+  await page.route("**/api/v1/**", (route) => {
+    requests.push(route.request().url());
+    return route.fulfill({ json: { count: 0, results: [] } });
+  });
+  await open(page, "auto-no-quantity");
+  const selected = page.getByRole("status", { name: "Selected inventory" });
+  await expect(selected).toHaveText('[["manual-lot","2"]]');
+  await page.getByRole("button", { name: "Auto select lots" }).click();
+  await expect(selected).toHaveText('[["manual-lot","2"]]');
+  expect(requests).toEqual([]);
+});
+
 test("manual stock searches all pages and selects an undated lot after the first 100 rows", async ({
   page,
 }) => {
