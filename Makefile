@@ -55,10 +55,10 @@ migrate:
 	$(compose) exec backend bash -c "python manage.py migrate"
 
 test:
-	$(compose) exec backend bash -c "python manage.py test $(path) --keepdb --parallel --shuffle"
+	$(compose) exec backend bash -c "python manage.py test $(path) --settings=config.settings.test --keepdb --parallel --shuffle"
 
 test-no-keep:
-	$(compose) exec backend bash -c "python manage.py test $(path) --parallel --shuffle"
+	$(compose) exec backend bash -c "python manage.py test $(path) --settings=config.settings.test --parallel --shuffle"
 
 
 test-coverage:
