@@ -100,50 +100,73 @@ test.describe("Product Edit", () => {
     });
   });
 
-  test("should save and clear optional expiration date and pack size", async ({
-    page,
-    request,
-  }) => {
-    await page.goto(`${productPath}/edit`);
-    await page.getByLabel("Expiration Date").fill("2031-06-29");
-    await page.getByLabel("Standard Pack Size").fill("12");
-    const update = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === new URL(productUrl).pathname &&
-        response.request().method() === "PUT",
-    );
-    await page.getByRole("button", { name: "Update" }).click();
-    const updated = await update;
-    expect(updated.ok(), await updated.text()).toBe(true);
-    await expect(page).toHaveURL(new RegExp(`${productPath}$`));
-    await page.getByRole("link", { name: "Edit" }).click();
-    await expect(page.getByLabel("Expiration Date")).toHaveValue("2031-06-29");
-    await expect(page.getByLabel("Standard Pack Size")).toHaveValue("12");
+  for (const timezoneId of ["UTC", "Asia/Kolkata"]) {
+    test.describe(`expiration dates in ${timezoneId}`, () => {
+      test.use({ timezoneId });
 
-    await page.getByLabel("Expiration Date").fill("");
-    await page.getByLabel("Standard Pack Size").fill("");
-    const clear = page.waitForResponse(
-      (response) =>
-        new URL(response.url()).pathname === new URL(productUrl).pathname &&
-        response.request().method() === "PUT",
-    );
-    await page.getByRole("button", { name: "Update" }).click();
-    const cleared = await clear;
-    expect(cleared.ok(), await cleared.text()).toBe(true);
-    expect(cleared.request().postDataJSON()).toMatchObject({
-      expiration_date: null,
-      standard_pack_size: null,
-    });
-    await expect(page).toHaveURL(new RegExp(`${productPath}$`));
-    await page.getByRole("link", { name: "Edit" }).click();
-    await expect(page.getByLabel("Expiration Date")).toHaveValue("");
-    await expect(page.getByLabel("Standard Pack Size")).toHaveValue("");
+      test("should save and clear optional expiration date and pack size", async ({
+        page,
+        request,
+      }) => {
+        await page.goto(`${productPath}/edit`);
+        await page.getByLabel("Expiration Date").fill("2031-06-29");
+        await page.getByLabel("Standard Pack Size").fill("12");
+        const update = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === new URL(productUrl).pathname &&
+            response.request().method() === "PUT",
+        );
+        await page.getByRole("button", { name: "Update" }).click();
+        const updated = await update;
+        expect(updated.ok(), await updated.text()).toBe(true);
+        const selectedMidnight = await page.evaluate(() =>
+          new Date(2031, 5, 29).toISOString(),
+        );
+        expect(updated.request().postDataJSON()).toMatchObject({
+          expiration_date: selectedMidnight,
+        });
+        const persisted = await request.get(productUrl, {
+          headers: getApiHeaders(),
+        });
+        await expect(persisted).toBeOK();
+        expect(
+          new Date((await persisted.json()).expiration_date).toISOString(),
+        ).toBe(selectedMidnight);
+        await expect(page).toHaveURL(new RegExp(`${productPath}$`));
+        await page.getByRole("link", { name: "Edit" }).click();
+        await expect(page.getByLabel("Expiration Date")).toHaveValue(
+          "2031-06-29",
+        );
+        await expect(page.getByLabel("Standard Pack Size")).toHaveValue("12");
 
-    const saved = await request.get(productUrl, { headers: getApiHeaders() });
-    await expect(saved).toBeOK();
-    expect(await saved.json()).toMatchObject({
-      expiration_date: null,
-      standard_pack_size: null,
+        await page.getByLabel("Expiration Date").fill("");
+        await page.getByLabel("Standard Pack Size").fill("");
+        const clear = page.waitForResponse(
+          (response) =>
+            new URL(response.url()).pathname === new URL(productUrl).pathname &&
+            response.request().method() === "PUT",
+        );
+        await page.getByRole("button", { name: "Update" }).click();
+        const cleared = await clear;
+        expect(cleared.ok(), await cleared.text()).toBe(true);
+        expect(cleared.request().postDataJSON()).toMatchObject({
+          expiration_date: null,
+          standard_pack_size: null,
+        });
+        await expect(page).toHaveURL(new RegExp(`${productPath}$`));
+        await page.getByRole("link", { name: "Edit" }).click();
+        await expect(page.getByLabel("Expiration Date")).toHaveValue("");
+        await expect(page.getByLabel("Standard Pack Size")).toHaveValue("");
+
+        const saved = await request.get(productUrl, {
+          headers: getApiHeaders(),
+        });
+        await expect(saved).toBeOK();
+        expect(await saved.json()).toMatchObject({
+          expiration_date: null,
+          standard_pack_size: null,
+        });
+      });
     });
-  });
+  }
 });

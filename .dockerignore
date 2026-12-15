@@ -11,6 +11,7 @@ frontend/node_modules/
 frontend/build/
 frontend/dev-dist/
 frontend/test-results/
+frontend/test-results-vite/
 frontend/playwright-report/
 frontend/blob-report/
 frontend/tests/.auth/

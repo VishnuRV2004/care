@@ -153,7 +153,8 @@ export function RichTextEditorToolbar() {
   const [canUndo, setCanUndo] = useState(false);
   const [canRedo, setCanRedo] = useState(false);
   // A choice picked in a menu returns focus to the note, not to the trigger.
-  const choiceMade = useRef(false);
+  const choicesMade = useRef(new Set<string>());
+  const latestMenu = useRef<string | null>(null);
 
   useEffect(() => {
     if (!activeEditor) return;
@@ -322,12 +323,14 @@ export function RichTextEditorToolbar() {
 
   /** A toolbar menu; its glyph shows what is on at the caret. */
   const choiceMenu = ({
+    id,
     text,
     icon: Icon,
     active = false,
     mobile,
     groups,
   }: {
+    id: string;
     text: string;
     icon: LucideIcon;
     active?: boolean;
@@ -336,7 +339,10 @@ export function RichTextEditorToolbar() {
   }) => (
     <DropdownMenu
       onOpenChange={(open) => {
-        if (open) choiceMade.current = false;
+        if (open) {
+          choicesMade.current.delete(id);
+          latestMenu.current = id;
+        }
       }}
     >
       <ToolbarPrimitive.Button
@@ -362,8 +368,10 @@ export function RichTextEditorToolbar() {
         align="start"
         className="min-w-44"
         finalFocus={() => {
-          if (!choiceMade.current || !activeEditor) return true;
-          refocus();
+          if (!choicesMade.current.has(id) || !activeEditor) return true;
+          // The item can regain focus after its click handler. Restore the
+          // note on exit only if another menu has not since taken focus.
+          if (latestMenu.current === id) refocus();
           return false;
         }}
       >
@@ -375,8 +383,9 @@ export function RichTextEditorToolbar() {
                 key={choice.key}
                 checked={choice.checked}
                 onCheckedChange={() => {
-                  choiceMade.current = true;
+                  choicesMade.current.add(id);
                   choice.choose();
+                  refocus();
                 }}
               >
                 <choice.icon
@@ -432,6 +441,7 @@ export function RichTextEditorToolbar() {
         {iconButton(t("redo"), Redo2, redo, { disabled: !canRedo })}
         {separator}
         {choiceMenu({
+          id: "desktop-style",
           text: `${textStyleText}, ${currentStyleLabel}`,
           icon: TextStyleIcon,
           mobile: false,
@@ -481,12 +491,14 @@ export function RichTextEditorToolbar() {
         className="flex flex-wrap items-center gap-0.5 rounded-t-lg border-b border-border bg-soft-background px-2 py-1.5 md:hidden"
       >
         {choiceMenu({
+          id: "mobile-style",
           text: `${textStyleText}, ${blockLabel}`,
           icon: activeList?.icon ?? TextStyleIcon,
           mobile: true,
           groups: inTable ? [styleChoices] : [styleChoices, listChoices],
         })}
         {choiceMenu({
+          id: "mobile-formatting",
           text: t("rich_text_formatting"),
           icon: activeMarks.length === 1 ? activeMarks[0].icon : Type,
           active: activeMarks.length > 0,

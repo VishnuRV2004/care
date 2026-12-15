@@ -105,7 +105,7 @@ jobs:
       - name: Run source-module browser regressions
         if: ${{ !cancelled() && matrix.shard == 1 }}
         working-directory: frontend
-        run: npx playwright test --project=vite-modules --workers=1 --reporter=line
+        run: npx playwright test --project=vite-modules --workers=1 --reporter=line --output=test-results-vite
       - name: Upload browser failure evidence
         if: failure()
         uses: actions/upload-artifact@v7
@@ -113,6 +113,7 @@ jobs:
           name: frontend-browser-${{ matrix.shard }}
           path: |
             frontend/test-results/
+            frontend/test-results-vite/
             frontend/playwright-report/
       - name: Stop isolated services
         if: always()

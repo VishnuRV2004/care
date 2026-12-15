@@ -241,7 +241,18 @@ for (const width of [1440, 390]) {
                   .getByText(`Populated ${type} medication`, { exact: true })
                   .filter({ visible: true });
           await expect(medicationLabel).toBeVisible();
-          if (width < 1024) await medicationLabel.click();
+          if (width < 1024) {
+            const toggle = block(type).getByRole("button", {
+              name:
+                type === "medication_request"
+                  ? /^(Expand|Collapse) medication$/
+                  : /^(Expand|Collapse): Populated medication_statement medication$/,
+            });
+            await expect(toggle).toHaveAttribute("aria-expanded", "false");
+            await toggle.click();
+            await expect(toggle).toHaveAttribute("aria-expanded", "true");
+            await expect(medicationLabel).toBeVisible();
+          }
           const note = block(type).getByPlaceholder("Enter additional notes", {
             exact: true,
           });
