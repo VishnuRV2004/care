@@ -405,11 +405,19 @@ test.describe("Re-prescribing from medication history", () => {
         page
           .locator('[data-slot="card"]')
           .filter({ hasText: medicine.display });
+      // The card header is itself a button whose name contains these labels,
+      // so match the toggle exactly.
       await expect(
-        card(IBUPROFEN).getByRole("button", { name: "Collapse medication" }),
+        card(IBUPROFEN).getByRole("button", {
+          name: "Collapse medication",
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(
-        card(ASPIRIN).getByRole("button", { name: "Expand medication" }),
+        card(ASPIRIN).getByRole("button", {
+          name: "Expand medication",
+          exact: true,
+        }),
       ).toBeVisible();
       await expect(page.getByText(DATES_ENDED)).toBeVisible();
 
