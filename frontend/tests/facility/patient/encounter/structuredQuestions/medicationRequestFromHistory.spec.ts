@@ -405,19 +405,23 @@ test.describe("Re-prescribing from medication history", () => {
         page
           .locator('[data-slot="card"]')
           .filter({ hasText: medicine.display });
-      // The card header is itself a button whose name contains these labels,
-      // so match the toggle exactly.
+      const collapse = card(IBUPROFEN).getByRole("button", {
+        name: "Collapse medication",
+      });
+      await expect(collapse).toHaveCount(1);
+      await expect(collapse).toHaveJSProperty("tagName", "BUTTON");
+      await expect(collapse.getByRole("button")).toHaveCount(0);
+      await expect(collapse).toHaveAttribute("aria-expanded", "true");
+      await collapse.press("Space");
       await expect(
-        card(IBUPROFEN).getByRole("button", {
-          name: "Collapse medication",
-          exact: true,
-        }),
-      ).toBeVisible();
+        card(IBUPROFEN).getByRole("button", { name: "Expand medication" }),
+      ).toHaveAttribute("aria-expanded", "false");
+      await card(IBUPROFEN)
+        .getByRole("button", { name: "Expand medication" })
+        .press("Enter");
+      await expect(collapse).toHaveAttribute("aria-expanded", "true");
       await expect(
-        card(ASPIRIN).getByRole("button", {
-          name: "Expand medication",
-          exact: true,
-        }),
+        card(ASPIRIN).getByRole("button", { name: "Expand medication" }),
       ).toBeVisible();
       await expect(page.getByText(DATES_ENDED)).toBeVisible();
 

@@ -14,11 +14,11 @@ export type ExpiryStatus = "expired" | "expiring_soon" | "valid";
 
 /**
  * Gets the expiry status of a product based on its expiration date
- * @param expirationDate - The expiration date string
+ * @param expirationDate - The expiration date string, or null/undefined for undated stock
  * @returns ExpiryStatus - "expired", "expiring_soon", or "valid"
  */
 export function getExpiryStatus(
-  expirationDate: string | undefined,
+  expirationDate: string | null | undefined,
 ): ExpiryStatus {
   if (!expirationDate) return "valid";
 
@@ -65,7 +65,7 @@ export function getExpiringSoonDateRange(expiryMonthOffset: number) {
  * @returns boolean - true if the product is expired or expiring soon
  */
 export function isProductRestrictedFromDispensing(
-  expirationDate: string | undefined,
+  expirationDate: string | null | undefined,
 ): boolean {
   const status = getExpiryStatus(expirationDate);
   return status === "expired" || status === "expiring_soon";
@@ -86,7 +86,7 @@ export function isLotAllowedForDispensing(inventory: InventoryRead) {
  * @returns Badge variant - "destructive" for expired, "yellow" for expiring soon, "green" for valid
  */
 export function getExpiryBadgeVariant(
-  expirationDate: string | undefined,
+  expirationDate: string | null | undefined,
 ): React.ComponentProps<typeof Badge>["variant"] {
   const status = getExpiryStatus(expirationDate);
   if (status === "expired") return "destructive";

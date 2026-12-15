@@ -16,6 +16,7 @@ permissions:
 env:
   HUSKY: "0"
   REACT_CARE_API_URL: http://localhost:9000
+  REACT_ENABLE_QUESTIONNAIRE_DRAFT: "true"
   REACT_PUBLIC_URL: http://localhost:4000
 
 jobs:
@@ -106,7 +107,7 @@ jobs:
         working-directory: frontend
         run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/8 --workers=2 --reporter=line
       - name: Run source-module browser regressions
-        if: matrix.shard == 1
+        if: ${{ !cancelled() && matrix.shard == 1 }}
         working-directory: frontend
         run: npx playwright test --project=vite-modules --workers=1 --reporter=line
       - name: Upload browser failure evidence

@@ -63,6 +63,11 @@ class ProductUpdateSpec(ExtensionValidator, BaseProductSpec):
     charge_item_definition: str | None = None
 
     def perform_extra_deserialization(self, is_update, obj):
+        # EMRResource omits values equal to their defaults. Honor explicit clears
+        # while leaving omitted fields unchanged during product updates.
+        for field in ("expiration_date", "standard_pack_size"):
+            if field in self.model_fields_set and getattr(self, field) is None:
+                setattr(obj, field, None)
         if self.charge_item_definition:
             obj.charge_item_definition = ChargeItemDefinition.objects.get(
                 slug=self.charge_item_definition

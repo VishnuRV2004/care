@@ -271,12 +271,15 @@ test("routed page boundary recovers after navigation and preserves the surroundi
   ).toBeVisible();
 });
 
-test("the real mobile allergy CardHeader expands with Enter/Space and nested removal does not toggle it", async ({
+test("the real mobile allergy CardHeader has one native toggle with Enter/Space and independent removal", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 640 });
   await open(page, "allergy");
   const toggle = page.getByRole("button", { name: /Synthetic allergy/ });
+  await expect(toggle).toHaveCount(1);
+  await expect(toggle).toHaveJSProperty("tagName", "BUTTON");
+  await expect(toggle.getByRole("button")).toHaveCount(0);
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.focus();
   await page.keyboard.press("Enter");
@@ -288,9 +291,10 @@ test("the real mobile allergy CardHeader expands with Enter/Space and nested rem
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
   await toggle.press("Enter");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
-  // The first descendant button is the existing remove action, separate from
-  // the enclosing nonnative header trigger. Its stopped click stays independent.
-  await toggle.getByRole("button").first().press("Enter");
+  // Removal is a sibling control, so it never activates the header toggle.
+  await page
+    .getByRole("button", { name: "Remove Allergy", exact: true })
+    .press("Enter");
   await expect(
     page.getByRole("status", { name: "Allergy response" }),
   ).toContainText('"verification_status":"entered_in_error"');

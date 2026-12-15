@@ -289,6 +289,84 @@ class ProductAPITest(CareAPITestBase):
             str(charge_item_definition.external_id),
         )
 
+    def test_update_product_can_clear_expiration_date_and_pack_size(self):
+        self.client.force_authenticate(user=self.user)
+        self.attach_role_facility_organization_user(
+            user=self.user,
+            facility_organization=self.facility_organization,
+            role=self.role,
+        )
+        product = self.create_product(
+            facility=self.facility,
+            product_knowledge=self.product_knowledge,
+            charge_item_definition=self.charge_item_definition,
+        )
+        product.standard_pack_size = 12
+        product.save(update_fields=["standard_pack_size"])
+        url = self.get_details_url(
+            product=product.external_id, facility=self.facility.external_id
+        )
+
+        response = self.client.put(
+            url,
+            {
+                "status": ProductStatusOptions.active.value,
+                "expiration_date": None,
+                "standard_pack_size": None,
+                "extensions": {},
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertIsNone(response.data["expiration_date"])
+        self.assertIsNone(response.data["standard_pack_size"])
+        product.refresh_from_db()
+        self.assertIsNone(product.expiration_date)
+        self.assertIsNone(product.standard_pack_size)
+        saved = self.client.get(url)
+        self.assertEqual(saved.status_code, 200)
+        self.assertIsNone(saved.data["expiration_date"])
+        self.assertIsNone(saved.data["standard_pack_size"])
+
+    def test_update_product_preserves_omitted_expiration_date_and_pack_size(self):
+        self.client.force_authenticate(user=self.user)
+        self.attach_role_facility_organization_user(
+            user=self.user,
+            facility_organization=self.facility_organization,
+            role=self.role,
+        )
+        product = self.create_product(
+            facility=self.facility,
+            product_knowledge=self.product_knowledge,
+            charge_item_definition=self.charge_item_definition,
+        )
+        expiration_date = product.expiration_date
+        product.standard_pack_size = 12
+        product.save(update_fields=["standard_pack_size"])
+        url = self.get_details_url(
+            product=product.external_id, facility=self.facility.external_id
+        )
+
+        response = self.client.put(
+            url,
+            {"status": ProductStatusOptions.inactive.value, "extensions": {}},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.status, ProductStatusOptions.inactive.value)
+        self.assertEqual(product.expiration_date, expiration_date)
+        self.assertEqual(product.standard_pack_size, 12)
+        saved = self.client.get(url)
+        self.assertEqual(saved.status_code, 200)
+        self.assertEqual(
+            saved.data["expiration_date"], response.data["expiration_date"]
+        )
+        self.assertIsNotNone(saved.data["expiration_date"])
+        self.assertEqual(saved.data["standard_pack_size"], 12)
+
     def test_update_product_as_user_without_permissions(self):
         self.client.force_authenticate(user=self.user)
         product = self.create_product(

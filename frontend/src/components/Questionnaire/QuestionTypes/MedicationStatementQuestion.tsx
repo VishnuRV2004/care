@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 import CareIcon, { IconName } from "@/CAREUI/icons/CareIcon";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Collapsible,
@@ -587,92 +587,100 @@ export function MedicationStatementQuestion({
                               expandedMedicationIndex !== index,
                           })}
                         >
-                          <CollapsibleTrigger asChild nativeButton={false}>
-                            <CardHeader
-                              className={cn(
-                                "p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
-                                {
-                                  "bg-gray-200 border border-gray-300":
-                                    expandedMedicationIndex !== index,
-                                  "opacity-40":
-                                    medication.status === "entered_in_error",
-                                },
-                              )}
-                            >
-                              <div className="flex flex-col space-y-1">
-                                <div className="flex items-center justify-between">
-                                  <div className="flex-1 min-w-0 mr-2">
-                                    <CardTitle
-                                      className="text-base text-gray-950 break-words"
-                                      title={medication.medication?.display}
-                                    >
-                                      {medication.medication?.display}
-                                    </CardTitle>
-                                  </div>
-                                  <div className="flex items-center gap-2 shrink-0">
-                                    {expandedMedicationIndex === index && (
-                                      <Button
-                                        variant="ghost"
-                                        size="icon"
-                                        disabled={
-                                          disabled ||
-                                          medication.status ===
-                                            "entered_in_error"
-                                        }
-                                        onClick={(e) => {
-                                          e.stopPropagation();
-                                          handleRemoveMedication(index);
-                                        }}
-                                        className="size-10 p-4 border border-gray-400 bg-white shadow text-destructive"
-                                      >
-                                        <MinusCircledIcon className="size-5" />
-                                      </Button>
-                                    )}
+                          <CardHeader
+                            className={cn(
+                              "relative p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
+                              {
+                                "bg-gray-200 border border-gray-300":
+                                  expandedMedicationIndex !== index,
+                                "opacity-40":
+                                  medication.status === "entered_in_error",
+                              },
+                            )}
+                          >
+                            <CollapsibleTrigger
+                              aria-label={`${t(expandedMedicationIndex === index ? "collapse" : "expand")}: ${medication.medication?.display ?? ""}`}
+                              className="absolute inset-0 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                            />
+                            <div className="pointer-events-none flex flex-col space-y-1">
+                              <div className="flex items-center justify-between">
+                                <div className="flex-1 min-w-0 mr-2">
+                                  <CardTitle
+                                    className="text-base text-gray-950 break-words"
+                                    title={medication.medication?.display}
+                                  >
+                                    {medication.medication?.display}
+                                  </CardTitle>
+                                </div>
+                                <div className="flex items-center gap-2 shrink-0">
+                                  {expandedMedicationIndex === index && (
                                     <Button
+                                      aria-label={t("remove_medication")}
                                       variant="ghost"
                                       size="icon"
-                                      className="size-10 border border-gray-400 bg-white shadow p-4 pointer-events-none"
+                                      disabled={
+                                        disabled ||
+                                        medication.status === "entered_in_error"
+                                      }
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        handleRemoveMedication(index);
+                                      }}
+                                      className="relative z-10 pointer-events-auto disabled:pointer-events-auto size-10 p-4 border border-gray-400 bg-white shadow text-destructive"
                                     >
-                                      {expandedMedicationIndex === index ? (
-                                        <ChevronsDownUp className="size-5" />
-                                      ) : (
-                                        <ChevronsUpDown className="size-5" />
-                                      )}
+                                      <MinusCircledIcon className="size-5" />
                                     </Button>
-                                  </div>
+                                  )}
+                                  <span
+                                    aria-hidden
+                                    className={cn(
+                                      buttonVariants({
+                                        variant: "ghost",
+                                        size: "icon",
+                                      }),
+                                      "size-10 border border-gray-400 bg-white shadow p-4 pointer-events-none",
+                                    )}
+                                  >
+                                    {expandedMedicationIndex === index ? (
+                                      <ChevronsDownUp className="size-5" />
+                                    ) : (
+                                      <ChevronsUpDown className="size-5" />
+                                    )}
+                                  </span>
                                 </div>
-                                {expandedMedicationIndex !== index && (
-                                  <div className="text-sm mt-1 text-gray-600">
-                                    <span>
-                                      {t(
-                                        `medication_status__${medication.status}`,
-                                      )}
-                                      {" · "}
-                                    </span>
-                                    {medication.effective_period?.start ? (
-                                      <span>
-                                        {format(
-                                          new Date(
-                                            medication.effective_period.start,
-                                          ),
-                                          "d MMM, yyyy",
-                                        )}
-                                        {" - "}
-                                        {medication.effective_period?.end
-                                          ? format(
-                                              new Date(
-                                                medication.effective_period.end,
-                                              ),
-                                              "d MMM, yyyy",
-                                            )
-                                          : t("ongoing")}
-                                      </span>
-                                    ) : null}
-                                  </div>
-                                )}
                               </div>
-                            </CardHeader>
-                          </CollapsibleTrigger>
+                              {expandedMedicationIndex !== index && (
+                                <div className="text-sm mt-1 text-gray-600">
+                                  <span>
+                                    {t(
+                                      `medication_status__${medication.status}`,
+                                    )}
+                                    {" · "}
+                                  </span>
+                                  {medication.effective_period?.start ? (
+                                    <span>
+                                      {format(
+                                        new Date(
+                                          medication.effective_period.start,
+                                        ),
+                                        "d MMM, yyyy",
+                                      )}
+                                      {" - "}
+                                      {medication.effective_period?.end
+                                        ? format(
+                                            new Date(
+                                              medication.effective_period.end,
+                                            ),
+                                            "d MMM, yyyy",
+                                          )
+                                        : t("ongoing")}
+                                    </span>
+                                  ) : null}
+                                </div>
+                              )}
+                            </div>
+                          </CardHeader>
+
                           <CollapsibleContent>
                             <CardContent className="p-2 pt-2 space-y-3 rounded-lg bg-gray-50">
                               <MedicationStatementGridRow
