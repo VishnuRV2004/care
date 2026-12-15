@@ -1,0 +1,124 @@
+name: Frontend checks
+
+on:
+  pull_request:
+  push:
+    branches: [develop, "codex/**", "fix/**"]
+  workflow_dispatch:
+
+concurrency:
+  group: frontend-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  HUSKY: "0"
+  REACT_CARE_API_URL: http://localhost:9000
+  REACT_ENABLE_QUESTIONNAIRE_DRAFT: "true"
+  REACT_PUBLIC_URL: http://localhost:4000
+
+jobs:
+  quality:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run test:unit
+      - run: npm run build
+
+  browser:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        # Same shard count as the upstream frontend suite. Each shard has its
+        # own database, and some inherited specs only pass when the specs they
+        # share data with run in another shard (for example the undated
+        # products of externalDeliveryEdit and the first-row pick of productEdit).
+        shard: [1, 2, 3, 4, 5, 6, 7, 8]
+    env:
+      COMPOSE_FILE: docker-compose.yaml:frontend/.github/runner-files/docker-compose.ci.yaml
+      CARE_IMAGE: care-hms-ci:local
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v6
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - uses: docker/setup-buildx-action@v3
+      - name: Build this checkout's backend
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/dev.Dockerfile
+          tags: care-hms-ci:local
+          load: true
+          cache-from: type=gha,scope=hms-dev-${{ runner.arch }}
+          cache-to: type=gha,mode=max,scope=hms-dev-${{ runner.arch }}
+      - name: Generate an isolated test signing key
+        run: |
+          node --input-type=module <<'JS'
+          import { generateKeyPairSync } from "node:crypto";
+          import { appendFileSync } from "node:fs";
+          const { privateKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
+          const key = { ...privateKey.export({ format: "jwk" }), kid: "hms-ci", use: "sig", alg: "RS256" };
+          const encoded = Buffer.from(JSON.stringify({ keys: [key] })).toString("base64");
+          console.log(`::add-mask::${encoded}`);
+          appendFileSync(process.env.GITHUB_ENV, `JWKS_BASE64=${encoded}\n`);
+          JS
+      - name: Start isolated backend dependencies
+        run: docker compose up -d --wait db redis minio
+      - name: Apply migrations and synthetic fixtures
+        run: |
+          docker compose run --rm --no-deps backend python manage.py migrate --noinput
+          docker compose run --rm --no-deps backend python manage.py load_fixtures
+          docker compose up -d --wait backend
+          docker compose up -d celery
+      - name: Install frontend dependencies and Chromium
+        working-directory: frontend
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+      - name: Prepare test users and workflow data
+        working-directory: frontend
+        run: >-
+          npx playwright test --project=setup-auth --project=setup-facility
+          --project=setup-patient --project=setup-account --project=setup-data
+          --workers=2 --reporter=line
+      - name: Run browser workflows
+        working-directory: frontend
+        run: npx playwright test --project=chromium --shard=${{ matrix.shard }}/8 --workers=2 --reporter=line
+      - name: Run source-module browser regressions
+        if: ${{ !cancelled() && matrix.shard == 1 }}
+        working-directory: frontend
+        run: npx playwright test --project=vite-modules --workers=1 --reporter=line --output=test-results-vite
+      - name: Upload browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: frontend-browser-${{ matrix.shard }}
+          path: |
+            frontend/test-results/
+            frontend/test-results-vite/
+            frontend/playwright-report/
+      - name: Stop isolated services
+        if: always()
+        run: docker compose down -v

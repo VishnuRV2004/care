@@ -104,9 +104,17 @@ test.describe("Create an Encounter", () => {
 
     // Navigate to encounter creation using phone number and year of birth
     await page.goto(`/facility/${getFacilityId()}/patients`);
+    const searched = page.waitForResponse(
+      (response) =>
+        new URL(response.url()).pathname === "/api/v1/patient/search/" &&
+        response.request().postDataJSON()?.value === `+91${cleanPhoneNumber}`,
+    );
+    // Other specs create numeric identifiers. Auto then asks which identifier
+    // to use, so pick the phone field explicitly for this phone workflow.
     await page
       .getByRole("combobox", { name: "Search patients", exact: true })
-      .fill(cleanPhoneNumber || "");
+      .fill(`phone: ${cleanPhoneNumber}`);
+    expect((await searched).status()).toBe(200);
 
     //select the first result - wait for table body and click the first row
     const firstRow = page.locator('tbody[data-slot="table-body"] tr').first();

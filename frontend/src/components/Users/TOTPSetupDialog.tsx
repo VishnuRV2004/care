@@ -1,6 +1,6 @@
 import { REGEXP_ONLY_DIGITS } from "input-otp";
 import { QRCodeSVG } from "qrcode.react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { Trans, useTranslation } from "react-i18next";
 import { toast } from "sonner";
 
@@ -20,6 +20,8 @@ import {
   InputOTPGroup,
   InputOTPSlot,
 } from "@/components/ui/input-otp";
+
+import { FieldError } from "@/components/ui/field";
 
 import { TotpSetupResponse } from "@/types/auth/auth";
 
@@ -41,6 +43,9 @@ export function TOTPSetupDialog({
   isVerifying,
 }: TotpSetupDialogProps) {
   const { t } = useTranslation();
+  const codeId = useId();
+  const codeRef = useRef<HTMLInputElement>(null);
+  const errorId = `${codeId}-error`;
   const [verificationCode, setVerificationCode] = useState("");
   const [showSecretKey, setShowSecretKey] = useState(false);
 
@@ -66,7 +71,10 @@ export function TOTPSetupDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md w-[95%] rounded-md">
+      <DialogContent
+        className="max-w-md w-[95%] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-md"
+        initialFocus={codeRef}
+      >
         <DialogHeader>
           <DialogTitle className="text-3xl font-bold text-primary-800">
             {t("two_factor_authentication")}
@@ -102,8 +110,9 @@ export function TOTPSetupDialog({
                   i18nKey="cant_scan_copy_key"
                   components={{
                     strong: (
-                      <strong
-                        className="cursor-pointer text-primary-600 hover:underline"
+                      <button
+                        type="button"
+                        className="inline-flex items-center rounded font-semibold text-primary-600 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
                         onClick={() => {
                           setShowSecretKey(true);
                           handleCopyKey();
@@ -138,16 +147,19 @@ export function TOTPSetupDialog({
 
           <form onSubmit={handleSubmit}>
             <div className="space-y-2 px-1">
-              <label className="text-sm font-medium">
+              <label htmlFor={codeId} className="text-sm font-medium">
                 {t("enter_verification_code")}
               </label>
               <InputOTP
+                ref={codeRef}
+                id={codeId}
+                aria-invalid={!!verificationError}
+                aria-describedby={verificationError ? errorId : undefined}
                 value={verificationCode}
                 onChange={(value) => setVerificationCode(value)}
                 maxLength={6}
                 pattern={REGEXP_ONLY_DIGITS}
                 autoComplete="one-time-code"
-                autoFocus
               >
                 <InputOTPGroup>
                   {[...Array(6)].map((_, index) => (
@@ -156,7 +168,7 @@ export function TOTPSetupDialog({
                 </InputOTPGroup>
               </InputOTP>
               {verificationError && (
-                <p className="text-sm text-red-500">{verificationError}</p>
+                <FieldError id={errorId}>{verificationError}</FieldError>
               )}
             </div>
             <DialogFooter className="mt-4">

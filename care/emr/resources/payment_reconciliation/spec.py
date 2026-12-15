@@ -86,8 +86,8 @@ class PaymentReconciliationWriteSpec(ExtensionValidator, BasePaymentReconciliati
     target_invoice: UUID4 | None = None
     account: UUID4
     amount: Decimal | None = Field(default=None, max_digits=20, decimal_places=6)
-    tendered_amount: Decimal = Field(max_digits=20, decimal_places=6)
-    returned_amount: Decimal = Field(max_digits=20, decimal_places=6)
+    tendered_amount: Decimal = Field(max_digits=20, decimal_places=6, ge=0)
+    returned_amount: Decimal = Field(max_digits=20, decimal_places=6, ge=0)
     is_credit_note: bool = False
     location: UUID4 | None = None
 

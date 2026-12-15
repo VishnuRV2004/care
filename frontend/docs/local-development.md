@@ -2,9 +2,14 @@
 
 Setup guidance for running the CARE frontend against a local backend. See [`AGENTS.md`](../AGENTS.md) for the top-level agent guidance that links here.
 
+This checkout includes its backend at the repository root. The
+[combined local development guide](../../docs/setup/combined-local-development.md)
+covers Docker startup, fixtures and the frontend's local API and public URLs.
+
 ## Backend Setup (care)
 
-Clone the [care backend](https://github.com/ohcnetwork/care) alongside this repo and create a Python 3.13 venv with dependencies installed.
+For a native Python setup, use the backend at the repository root and create a
+Python 3.13 venv there with its dependencies installed.
 
 **Start backend services:**
 
@@ -51,6 +56,7 @@ The frontend is configured via `.env.local` to use the local backend:
 
 ```
 REACT_CARE_API_URL=http://127.0.0.1:9000
+REACT_PUBLIC_URL=http://localhost:4000
 ```
 
 ## Build/Lint Commands

@@ -31,6 +31,10 @@ Care backend makes the following features possible:
 
 ## Getting Started
 
+This repository includes the Django backend at the root and the React frontend
+in `frontend/`. Follow the [combined local development guide](docs/setup/combined-local-development.md)
+to run both against the same local database and API.
+
 ### Docs and Guides
 
 You can find the docs at https://care-be-docs.ohc.network

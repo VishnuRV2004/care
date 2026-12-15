@@ -79,7 +79,7 @@ export function BackupCodesDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-w-md w-[95%] rounded-md">
+      <DialogContent className="max-w-md w-[95%] max-h-[calc(100dvh-2rem)] overflow-y-auto rounded-md">
         <DialogHeader>
           {!showRegenerateBackupCodes ? (
             <div className="flex items-center space-x-2">

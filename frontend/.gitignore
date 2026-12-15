@@ -58,6 +58,7 @@ bun.lockb
 
 # Playwright
 /test-results/
+/test-results-vite/
 /playwright-report/
 /blob-report/
 /playwright/.cache/

@@ -107,6 +107,7 @@ export function AddMedicationSheet({
     autoSelectInventoryItems,
     isAutoSelectingInventoryItems,
     canAutoSelectInventoryItems,
+    isAutoSelectInventoryError,
   } = useInventoryItemsAutoSelect({
     facilityId,
     locationId,
@@ -419,6 +420,7 @@ export function AddMedicationSheet({
                           onClick={() => autoSelectInventoryItems()}
                           disabled={isSaving || isAutoSelectingInventoryItems}
                           title={t("auto_select_lots")}
+                          aria-label={t("auto_select_lots")}
                         >
                           <RefreshCcwIcon
                             className={cn(
@@ -429,6 +431,12 @@ export function AddMedicationSheet({
                         </Button>
                       )}
                     </div>
+
+                    {isAutoSelectInventoryError && (
+                      <p role="alert" className="text-sm text-red-700">
+                        {t("auto_select_inventory_error")}
+                      </p>
+                    )}
 
                     {lots.map((lot, index) => (
                       <div key={lot.item.id} className="flex flex-col gap-1">

@@ -21,8 +21,8 @@ export interface ProductBase {
   id: string;
   status: ProductStatusOptions;
   batch?: ProductBatch;
-  expiration_date?: string;
-  standard_pack_size?: number;
+  expiration_date?: string | null;
+  standard_pack_size?: number | null;
   purchase_price?: string;
 }
 

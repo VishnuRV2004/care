@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker";
 import { expect, test } from "@playwright/test";
-import { format, subDays } from "date-fns";
+import { createTestEncounter } from "tests/helper/encounter";
+import { createTestPatient } from "tests/helper/patient";
 import { submitAndExpectSuccess } from "tests/helper/questionnaire";
 import { getFacilityId } from "tests/support/facilityId";
 import {
@@ -16,13 +17,13 @@ test.describe("Edit Patient Prescription", () => {
 
   test.beforeEach(async ({ page }) => {
     facilityId = getFacilityId();
-    const createdDateAfter = format(subDays(new Date(), 90), "yyyy-MM-dd");
-    const createdDateBefore = format(new Date(), "yyyy-MM-dd");
+    // Other prescription specs also create orders, so the first encounter's
+    // newest prescription can change between editing and checking its menu.
+    const patientId = await createTestPatient("E2E Prescription Edit");
+    const encounterId = await createTestEncounter(facilityId, patientId);
     await page.goto(
-      `/facility/${facilityId}/encounters/patients/all?created_date_after=${createdDateAfter}&created_date_before=${createdDateBefore}&status=in_progress`,
+      `/facility/${facilityId}/patient/${patientId}/encounter/${encounterId}/medicines`,
     );
-    await page.getByText("View Encounter").first().click();
-    await page.getByRole("tab", { name: "Medications" }).click();
   });
 
   test("Remove medication from patient prescription", async ({ page }) => {
@@ -104,7 +105,7 @@ test.describe("Edit Patient Prescription", () => {
     });
 
     await test.step("Edit the prescription", async () => {
-      // Prescriptions are listed newest first
+      // This isolated encounter has only the prescription created above.
       await page
         .getByRole("link", { name: "Edit", exact: true })
         .first()
@@ -135,7 +136,7 @@ test.describe("Edit Patient Prescription", () => {
         ),
       ]);
       // A removed medicine is entered in error: hidden until asked for.
-      // Prescriptions are listed newest first.
+      // This isolated encounter has only the prescription created above.
       const prescriptions = page.getByRole("tabpanel", {
         name: "Prescriptions",
       });

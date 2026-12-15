@@ -1,5 +1,5 @@
 import { computeMedicationDispenseQuantity } from "@/components/Medicine/utils";
-import { getExpirationDateThresholdForDispensing } from "@/pages/Facility/services/inventory/utils";
+import { getDispensableInventoryQueryParams } from "@/pages/Facility/services/inventory/utils";
 import { LotSelection } from "@/pages/Facility/services/pharmacy/billMedications/formSchema";
 import { MedicationRequestDosageInstruction } from "@/types/emr/medicationRequest/medicationRequest";
 import { InventoryRead } from "@/types/inventory/product/inventory";
@@ -10,7 +10,7 @@ import { isLotAllowedForDispensing } from "@/Utils/inventory";
 import query from "@/Utils/request/query";
 import { useQuery } from "@tanstack/react-query";
 import Decimal from "decimal.js";
-import { useEffect } from "react";
+import { useEffect, useEffectEvent, useRef } from "react";
 
 interface InventoryItemsAutoSelectOptions {
   facilityId: string;
@@ -34,6 +34,11 @@ export const useInventoryItemsAutoSelect = ({
   enabled = true,
 }: InventoryItemsAutoSelectOptions) => {
   const quantity = computeMedicationDispenseQuantity(dosageInstructions);
+  const selectionContext = `${facilityId}/${locationId}/${productKnowledge?.id}/${quantity}`;
+  const currentContext = useRef(selectionContext);
+  useEffect(() => {
+    currentContext.current = selectionContext;
+  }, [selectionContext]);
 
   const canAutoSelectInventoryItems =
     !!productKnowledge && !!quantity && isGreaterThan(quantity, 0);
@@ -41,6 +46,7 @@ export const useInventoryItemsAutoSelect = ({
   const {
     data,
     refetch,
+    isError,
     isFetching: isAutoSelecting,
   } = useQuery({
     queryKey: [
@@ -50,34 +56,42 @@ export const useInventoryItemsAutoSelect = ({
       productKnowledge?.id,
       { quantity }, // Voluntarily adding `quantity` to the query key to ensure re-fetching when it changes
     ],
-    queryFn: query(inventoryApi.list, {
+    queryFn: query.paginated(inventoryApi.list, {
       pathParams: { facilityId, locationId },
-      queryParams: {
-        product_knowledge: productKnowledge?.id || "",
-        status: "active",
-        limit: 100,
-        net_content_gt: 0,
-        ordering: "product__expiration_date,created_date",
-        product_expiration_date_after:
-          getExpirationDateThresholdForDispensing().toISOString(),
-      },
+      queryParams: getDispensableInventoryQueryParams(
+        productKnowledge?.id || "",
+      ),
     }),
     enabled: canAutoSelectInventoryItems && enabled,
   });
 
+  const applyAutomaticSelection = useEffectEvent((items: InventoryRead[]) => {
+    if (!quantity || !canAutoSelectInventoryItems) return;
+    onSelect(selectLots(items, decimal(quantity)));
+  });
+
   // Auto-select on mount and when the product knowledge or quantity changes
   useEffect(() => {
-    if (canAutoSelectInventoryItems && enabled && data) {
-      onSelect(selectLots(data.results, decimal(quantity)));
+    if (canAutoSelectInventoryItems && enabled && data && !isError) {
+      applyAutomaticSelection(data.results);
     }
-  }, [canAutoSelectInventoryItems, enabled, data]);
+  }, [canAutoSelectInventoryItems, enabled, data, isError]);
 
   return {
     canAutoSelectInventoryItems,
+    isAutoSelectInventoryError: isError,
     isAutoSelectingInventoryItems: isAutoSelecting,
-    autoSelectInventoryItems() {
+    async autoSelectInventoryItems() {
       if (canAutoSelectInventoryItems) {
-        refetch();
+        const result = await refetch();
+        // An explicit retry may replace manual lots; background queries never do.
+        if (
+          !enabled &&
+          result.isSuccess &&
+          currentContext.current === selectionContext
+        ) {
+          onSelect(selectLots(result.data.results, decimal(quantity)));
+        }
       }
     },
   };
@@ -94,7 +108,7 @@ export const useInventoryItemsAutoSelect = ({
  * 1.5, it will be rounded down to 1.
  * If required quantity is 1.5, it will be rounded up to 2.
  */
-const selectLots = (items: InventoryRead[], quantity: Decimal) => {
+export const selectLots = (items: InventoryRead[], quantity: Decimal) => {
   const selected: LotSelection[] = [];
 
   // Start with the full required quantity, and reduce it as we select items

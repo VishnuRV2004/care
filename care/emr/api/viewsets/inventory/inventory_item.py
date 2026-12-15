@@ -23,9 +23,19 @@ class InventoryItemFilters(filters.FilterSet):
     product_expiration_date = filters.DateTimeFromToRangeFilter(
         field_name="product__expiration_date"
     )
+    dispensable_after = filters.DateTimeFilter(method="filter_dispensable_after")
+    lot_number = filters.CharFilter(
+        field_name="product__batch__lot_number", lookup_expr="icontains"
+    )
     status = filters.CharFilter(lookup_expr="iexact")
     net_content_gt = filters.NumberFilter(field_name="net_content", lookup_expr="gt")
     include_children = DummyBooleanFilter()
+
+    def filter_dispensable_after(self, queryset, name, value):
+        return queryset.filter(
+            Q(product__expiration_date__gte=value)
+            | Q(product__expiration_date__isnull=True)
+        )
 
 
 class InventoryItemViewSet(EMRRetrieveMixin, EMRListMixin, EMRBaseViewSet):

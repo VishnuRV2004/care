@@ -30,6 +30,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import { getInvoiceOutstanding } from "@/pages/Facility/billing/invoice/balance";
 import { ChargeItemRead } from "@/types/billing/chargeItem/chargeItem";
 import {
   INVOICE_STATUS_COLORS,
@@ -95,7 +96,7 @@ import patientApi from "@/types/emr/patient/patientApi";
 import facilityApi from "@/types/facility/facilityApi";
 import { PatientIdentifierUse } from "@/types/patient/patientIdentifierConfig/patientIdentifierConfig";
 import dayjs from "@/Utils/dayjs";
-import { add, multiply, round, subtract } from "@/Utils/decimal";
+import { add, multiply, round } from "@/Utils/decimal";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
@@ -542,15 +543,7 @@ function InvoiceShow({
                     {t("balance_due")}
                   </div>
                   <div className="text-base font-semibold text-gray-900">
-                    <MonetaryDisplay
-                      amount={subtract(
-                        subtract(invoice.total_gross, invoice.total_payments),
-                        multiply(
-                          invoice.total_credit_notes,
-                          invoice.is_refund ? -1 : 1,
-                        ),
-                      )}
-                    />
+                    <MonetaryDisplay amount={getInvoiceOutstanding(invoice)} />
                   </div>
                 </div>
               </div>
@@ -558,15 +551,7 @@ function InvoiceShow({
           </div>
 
           {invoice.status === InvoiceStatus.balanced &&
-            parseFloat(
-              subtract(
-                subtract(invoice.total_gross, invoice.total_payments),
-                multiply(
-                  invoice.total_credit_notes,
-                  invoice.is_refund ? -1 : 1,
-                ),
-              ).toString(),
-            ) > 0 && (
+            !getInvoiceOutstanding(invoice).isZero() && (
               <div className="bg-blue-50 border border-blue-200 rounded-md p-2 mb-3 flex gap-2 items-center">
                 <CareIcon
                   icon="l-info-circle"
@@ -574,17 +559,9 @@ function InvoiceShow({
                 />
                 <p className="text-xs text-blue-800">
                   <span className="font-semibold">
-                    <MonetaryDisplay
-                      amount={subtract(
-                        subtract(invoice.total_gross, invoice.total_payments),
-                        multiply(
-                          invoice.total_credit_notes,
-                          invoice.is_refund ? -1 : 1,
-                        ),
-                      )}
-                    />
+                    <MonetaryDisplay amount={getInvoiceOutstanding(invoice)} />
                   </span>{" "}
-                  {t("unpaid_moved_to_account")}
+                  {t("outstanding_moved_to_account")}
                 </p>
               </div>
             )}

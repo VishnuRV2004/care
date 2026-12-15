@@ -20,7 +20,7 @@ import { useQueryParams } from "@/lib/router/queryParams";
 import { questionnaireFillSearch } from "@/lib/router/search/questionnaire";
 import { cn } from "@/lib/utils";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Collapsible,
@@ -1385,110 +1385,116 @@ export function MedicationRequestQuestion({
                             }}
                             className="w-full"
                           >
-                            <CollapsibleTrigger asChild>
-                              <CardHeader
-                                className={cn(
-                                  "p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
-                                  {
-                                    "bg-gray-200 border border-gray-300":
-                                      expandedMedicationIndex !== index,
-                                  },
+                            <CardHeader
+                              className={cn(
+                                "relative p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
+                                {
+                                  "bg-gray-200 border border-gray-300":
+                                    expandedMedicationIndex !== index,
+                                },
+                              )}
+                            >
+                              <CollapsibleTrigger
+                                aria-label={t(
+                                  expandedMedicationIndex === index
+                                    ? "collapse_medication"
+                                    : "expand_medication",
                                 )}
-                              >
-                                <div className="flex flex-col space-y-1">
-                                  <div className="flex items-center justify-between">
-                                    <div className="flex-1 min-w-0 mr-2">
-                                      <CardTitle
-                                        className={cn(
-                                          "text-base text-gray-950 break-all",
-                                          isInactive &&
-                                            medication.status !== "ended" &&
-                                            "line-through",
-                                        )}
-                                        title={
-                                          medication.medication?.display ||
-                                          medication.requested_product_internal
-                                            ?.name
-                                        }
-                                      >
-                                        {medication.medication?.display ||
-                                          medication.requested_product_internal
-                                            ?.name}
-                                      </CardTitle>
-                                    </div>
-                                    <div className="flex items-center gap-2 shrink-0">
-                                      {expandedMedicationIndex === index ? (
-                                        <Button
-                                          variant="ghost"
-                                          size="icon"
-                                          onClick={(e) => {
-                                            e.stopPropagation();
-                                            handleRemoveMedication(index);
-                                          }}
-                                          disabled={isInactive || disabled}
-                                          className="size-10 p-4 border border-gray-400 bg-white shadow text-destructive"
-                                          aria-label="Remove medication"
-                                        >
-                                          <MinusCircledIcon className="size-5" />
-                                        </Button>
-                                      ) : null}
+                                className="absolute inset-0 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                              />
+                              <div className="pointer-events-none flex flex-col space-y-1">
+                                <div className="flex items-center justify-between">
+                                  <div className="flex-1 min-w-0 mr-2">
+                                    <CardTitle
+                                      className={cn(
+                                        "text-base text-gray-950 break-all",
+                                        isInactive &&
+                                          medication.status !== "ended" &&
+                                          "line-through",
+                                      )}
+                                      title={
+                                        medication.medication?.display ||
+                                        medication.requested_product_internal
+                                          ?.name
+                                      }
+                                    >
+                                      {medication.medication?.display ||
+                                        medication.requested_product_internal
+                                          ?.name}
+                                    </CardTitle>
+                                  </div>
+                                  <div className="flex items-center gap-2 shrink-0">
+                                    {expandedMedicationIndex === index ? (
                                       <Button
                                         variant="ghost"
                                         size="icon"
-                                        className="size-10 border border-gray-400 bg-white shadow p-4 pointer-events-none"
-                                        aria-label={
-                                          expandedMedicationIndex === index
-                                            ? "Collapse medication"
-                                            : "Expand medication"
-                                        }
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          handleRemoveMedication(index);
+                                        }}
+                                        disabled={isInactive || disabled}
+                                        className="relative z-10 pointer-events-auto disabled:pointer-events-auto size-10 p-4 border border-gray-400 bg-white shadow text-destructive"
+                                        aria-label={t("remove_medication")}
                                       >
-                                        {expandedMedicationIndex === index ? (
-                                          <ChevronsDownUp className="size-5" />
-                                        ) : (
-                                          <ChevronsUpDown className="size-5" />
-                                        )}
+                                        <MinusCircledIcon className="size-5" />
                                       </Button>
-                                    </div>
-                                  </div>
-                                  {expandedMedicationIndex !== index && (
-                                    <div className="text-sm mt-1 text-gray-600 space-y-0.5">
-                                      {medication.dosage_instruction.map(
-                                        (di, dIdx) => {
-                                          const freq = formatFrequency(di);
-                                          const periodIssue =
-                                            getCopiedPeriodIssue(
-                                              medication,
-                                              dIdx,
-                                            );
-                                          return (
-                                            <div key={dIdx}>
-                                              {di?.dose_and_rate
-                                                ?.dose_quantity &&
-                                                `${round(di.dose_and_rate.dose_quantity.value)} ${di.dose_and_rate.dose_quantity.unit?.display || ""}`}
-
-                                              {di?.dose_and_rate?.dose_range &&
-                                                formatDoseRange(
-                                                  di.dose_and_rate.dose_range,
-                                                )}
-
-                                              {freq && ` · ${freq}`}
-
-                                              {formatDuration(di) &&
-                                                ` · ${formatDuration(di)}`}
-                                              {periodIssue && (
-                                                <div className="text-amber-700">
-                                                  {t(periodIssue)}
-                                                </div>
-                                              )}
-                                            </div>
-                                          );
-                                        },
+                                    ) : null}
+                                    <span
+                                      aria-hidden
+                                      className={cn(
+                                        buttonVariants({
+                                          variant: "ghost",
+                                          size: "icon",
+                                        }),
+                                        "size-10 border border-gray-400 bg-white shadow p-4 pointer-events-none",
                                       )}
-                                    </div>
-                                  )}
+                                    >
+                                      {expandedMedicationIndex === index ? (
+                                        <ChevronsDownUp className="size-5" />
+                                      ) : (
+                                        <ChevronsUpDown className="size-5" />
+                                      )}
+                                    </span>
+                                  </div>
                                 </div>
-                              </CardHeader>
-                            </CollapsibleTrigger>
+                                {expandedMedicationIndex !== index && (
+                                  <div className="text-sm mt-1 text-gray-600 space-y-0.5">
+                                    {medication.dosage_instruction.map(
+                                      (di, dIdx) => {
+                                        const freq = formatFrequency(di);
+                                        const periodIssue =
+                                          getCopiedPeriodIssue(
+                                            medication,
+                                            dIdx,
+                                          );
+                                        return (
+                                          <div key={dIdx}>
+                                            {di?.dose_and_rate?.dose_quantity &&
+                                              `${round(di.dose_and_rate.dose_quantity.value)} ${di.dose_and_rate.dose_quantity.unit?.display || ""}`}
+
+                                            {di?.dose_and_rate?.dose_range &&
+                                              formatDoseRange(
+                                                di.dose_and_rate.dose_range,
+                                              )}
+
+                                            {freq && ` · ${freq}`}
+
+                                            {formatDuration(di) &&
+                                              ` · ${formatDuration(di)}`}
+                                            {periodIssue && (
+                                              <div className="text-amber-700">
+                                                {t(periodIssue)}
+                                              </div>
+                                            )}
+                                          </div>
+                                        );
+                                      },
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            </CardHeader>
+
                             <CollapsibleContent>
                               <CardContent className="p-2 pt-2 space-y-3 rounded-lg bg-gray-50">
                                 <MedicationRequestGridRow

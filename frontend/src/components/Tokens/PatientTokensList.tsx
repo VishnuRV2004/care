@@ -135,7 +135,7 @@ export default function PatientTokensList({
                 isExpanded && "bg-gray-100 rounded-t-none",
               )}
             >
-              <CollapsibleTrigger asChild>
+              <CollapsibleTrigger asChild nativeButton={false}>
                 <CardHeader
                   className={cn(
                     "p-2 px-4 cursor-pointer rounded-md hover:bg-gray-50 transition-colors",

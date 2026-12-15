@@ -35,7 +35,6 @@ from care.emr.resources.scheduling.schedule.spec import (
 from care.facility.models import Facility
 from care.security.authorization import AuthorizationController
 from care.users.models import User
-from care.utils.lock import Lock
 from care.utils.shortcuts import get_object_or_404
 
 
@@ -169,11 +168,15 @@ class ScheduleViewSet(EMRModelViewSet):
                 availability_obj.save()
 
     def perform_update(self, instance):
-        with Lock(f"booking:resource:{instance.resource.id}"):
+        with transaction.atomic():
+            # Bookings hold this row lock until they commit, so schedule changes
+            # and bookings for the same resource never interleave.
+            SchedulableResource.objects.select_for_update().get(pk=instance.resource_id)
             super().perform_update(instance)
 
     def perform_destroy(self, instance):
-        with Lock(f"booking:resource:{instance.resource.id}"), transaction.atomic():
+        with transaction.atomic():
+            SchedulableResource.objects.select_for_update().get(pk=instance.resource_id)
             # Check if there are any tokens allocated for this schedule in the future
             availabilities = instance.availability_set.all()
             availability_ids = list(availabilities.values_list("id"))
@@ -334,7 +337,12 @@ class AvailabilityViewSet(EMRCreateMixin, EMRDestroyMixin, EMRBaseViewSet):
         super().perform_create(instance)
 
     def perform_destroy(self, instance):
-        with Lock(f"booking:resource:{instance.schedule.resource.id}"):
+        with transaction.atomic():
+            # Same lock as booking: the check below must see every committed
+            # booking, and none may start until the slots are removed.
+            SchedulableResource.objects.select_for_update().get(
+                pk=instance.schedule.resource_id
+            )
             has_future_bookings = TokenSlot.objects.filter(
                 availability_id=instance.id,
                 start_datetime__gt=timezone.now(),

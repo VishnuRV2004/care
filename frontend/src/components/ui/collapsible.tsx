@@ -6,31 +6,11 @@
  * @type registry:ui
  */
 import { Collapsible as CollapsiblePrimitive } from "@base-ui/react/collapsible";
-import * as React from "react";
 
-type RenderProp =
-  | React.ReactElement
-  | ((props: unknown, state: unknown) => React.ReactElement)
-  | undefined;
-
-function resolveAsChild(
-  asChild: boolean | undefined,
-  children: React.ReactNode,
-  render: RenderProp,
-): { render: RenderProp; children: React.ReactNode } {
-  if (asChild && React.isValidElement(children)) {
-    const child = children as React.ReactElement<{
-      children?: React.ReactNode;
-      [key: string]: unknown;
-    }>;
-    const { children: extractedChildren, ...restProps } = child.props;
-    return {
-      render: React.createElement(child.type as React.ElementType, restProps),
-      children: extractedChildren,
-    };
-  }
-  return { render, children };
-}
+import {
+  resolveAsChild,
+  type RenderProp,
+} from "@/components/ui/overlay-compat";
 
 function Collapsible({
   asChild,
@@ -67,6 +47,7 @@ function CollapsibleTrigger({
     <CollapsiblePrimitive.Trigger
       data-slot="collapsible-trigger"
       render={resolved.render}
+      nativeButton={resolved.nativeButton}
       {...props}
     >
       {resolved.children}

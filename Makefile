@@ -3,7 +3,8 @@
 
 DOCKER_VERSION := $(shell docker --version 2>/dev/null)
 
-docker_config_file := 'docker-compose.local.yaml'
+docker_config_file ?= docker-compose.local.yaml
+compose = docker compose -f docker-compose.yaml -f $(docker_config_file)
 
 all:
 ifndef DOCKER_VERSION
@@ -11,71 +12,71 @@ ifndef DOCKER_VERSION
 endif
 
 install:
-	pipenv install --categories "packages dev-packeges docs"
+	pipenv install --categories "packages dev-packages docs"
 
 re-build:
-	docker compose -f docker-compose.yaml -f $(docker_config_file) build --no-cache
+	$(compose) build --no-cache
 
 build:
-	docker compose -f docker-compose.yaml -f $(docker_config_file) build
+	$(compose) build
 
 pull:
-	docker compose -f docker-compose.yaml -f $(docker_config_file) pull
+	$(compose) pull
 
 up:
-	docker compose -f docker-compose.yaml -f $(docker_config_file) up -d --wait
+	$(compose) up -d --wait
 
 build-up-live:
-	docker compose -f docker-compose.yaml -f $(docker_config_file) up --build
+	$(compose) up --build
 
 down:
-	docker compose -f docker-compose.yaml -f $(docker_config_file) down
+	$(compose) down
 
 teardown:
-	docker compose -f docker-compose.yaml -f $(docker_config_file) down -v
+	$(compose) down -v
 
 #TODO: remove alias load-dummy-data
 load-fixtures load-dummy-data:
-	docker compose exec backend bash -c "python manage.py load_fixtures$(if $(path), --path $(path),)"
+	$(compose) exec backend bash -c "python manage.py load_fixtures$(if $(path), --path $(path),)"
 
 list:
-	docker compose -f docker-compose.yaml -f $(docker_config_file) ps
+	$(compose) ps
 
 logs:
-	docker compose -f docker-compose.yaml -f $(docker_config_file) logs
+	$(compose) logs
 
 checkmigration:
-	docker compose exec backend bash -c "python manage.py makemigrations --check --dry-run"
+	$(compose) exec backend bash -c "python manage.py makemigrations --check --dry-run"
 
 makemigrations:
-	docker compose exec backend bash -c "python manage.py makemigrations"
+	$(compose) exec backend bash -c "python manage.py makemigrations"
 
 migrate:
-	docker compose exec backend bash -c "python manage.py migrate"
+	$(compose) exec backend bash -c "python manage.py migrate"
 
 test:
-	docker compose exec backend bash -c "python manage.py test $(path) --keepdb --parallel --shuffle"
+	$(compose) exec backend bash -c "python manage.py test $(path) --settings=config.settings.test --keepdb --parallel --shuffle"
 
 test-no-keep:
-	docker compose exec backend bash -c "python manage.py test $(path) --parallel --shuffle"
+	$(compose) exec backend bash -c "python manage.py test $(path) --settings=config.settings.test --parallel --shuffle"
 
 
 test-coverage:
-	docker compose exec backend bash -c "coverage run manage.py test --settings=config.settings.test --keepdb --parallel --shuffle"
-	docker compose exec backend bash -c "coverage combine || true; coverage xml"
-	docker compose cp backend:/app/coverage.xml coverage.xml
+	$(compose) exec backend bash -c "coverage run manage.py test --settings=config.settings.test --keepdb --parallel --shuffle"
+	$(compose) exec backend bash -c "coverage combine || true; coverage xml"
+	$(compose) cp backend:/app/coverage.xml coverage.xml
 
 dump-db:
-	docker compose exec db sh -c "pg_dump -U postgres -Fc care > /tmp/care_db.dump"
-	docker compose cp db:/tmp/care_db.dump care_db.dump
+	$(compose) exec db sh -c "pg_dump -U postgres -Fc care > /tmp/care_db.dump"
+	$(compose) cp db:/tmp/care_db.dump care_db.dump
 
 load-db:
-	docker compose cp care_db.dump db:/tmp/care_db.dump
-	docker compose exec db sh -c "pg_restore -U postgres --clean --if-exists -d care /tmp/care_db.dump"
+	$(compose) cp care_db.dump db:/tmp/care_db.dump
+	$(compose) exec db sh -c "pg_restore -U postgres --clean --if-exists -d care /tmp/care_db.dump"
 
 reset-db:
-	docker compose exec db sh -c "dropdb -U postgres care -f"
-	docker compose exec db sh -c "createdb -U postgres care"
+	$(compose) exec db sh -c "dropdb -U postgres care -f"
+	$(compose) exec db sh -c "createdb -U postgres care"
 
 reset-and-setup: reset-db migrate load-fixtures
 
@@ -96,26 +97,30 @@ ruff-docker:
 
 up-playwright:
 	# Dump current DB once
-	docker compose exec db sh -c 'if [ -f /tmp/care_db.before_playwright.dump ]; then echo "before_playwright dump already exists, skipping"; else pg_dump -U postgres -Fc care > /tmp/care_db.before_playwright.dump; fi'
+	$(compose) exec db sh -c 'if [ -f /tmp/care_db.before_playwright.dump ]; then echo "before_playwright dump already exists, skipping"; else pg_dump -U postgres -Fc care > /tmp/care_db.before_playwright.dump; fi'
 
 	# If /tmp/test_db exists -> restore; else create blank DB, run migrations+fixtures, then dump
-	@if docker compose exec db sh -c 'test -f /tmp/test_db'; then \
+	@if $(compose) exec db sh -c 'test -f /tmp/test_db'; then \
 	  echo "Restoring /tmp/test_db"; \
-	  docker compose exec db psql -U postgres -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'care' AND pid <> pg_backend_pid();" || true; \
-	  docker compose exec db pg_restore -U postgres --clean --if-exists -d care /tmp/test_db; \
+	  $(compose) exec db psql -U postgres -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'care' AND pid <> pg_backend_pid();" || true; \
+	  $(compose) exec db pg_restore -U postgres --clean --if-exists -d care /tmp/test_db; \
 	else \
 	  echo "No /tmp/test_db found, creating blank DB"; \
-	  docker compose exec db psql -U postgres -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'care' AND pid <> pg_backend_pid();" || true; \
-	  docker compose exec db dropdb -U postgres care 2>/dev/null || true; \
-	  docker compose exec db createdb -U postgres care; \
+	  $(compose) exec db psql -U postgres -d postgres -c "SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = 'care' AND pid <> pg_backend_pid();" || true; \
+	  $(compose) exec db dropdb -U postgres care 2>/dev/null || true; \
+	  $(compose) exec db createdb -U postgres care; \
 	  echo "Running migrations and fixtures on blank DB"; \
-	  docker compose exec backend bash -c "python manage.py migrate && python manage.py load_fixtures"; \
+	  $(compose) exec backend bash -c "python manage.py migrate && python manage.py load_fixtures"; \
 	  echo "Dumping /tmp/test_db for faster subsequent runs"; \
-	  docker compose exec db sh -c 'pg_dump -U postgres -Fc care > /tmp/test_db'; \
+	  $(compose) exec db sh -c 'pg_dump -U postgres -Fc care > /tmp/test_db'; \
 	fi
 
 down-playwright:
-	docker compose exec db sh -c 'if [ -f /tmp/care_db.before_playwright.dump ]; then pg_restore -U postgres --clean --if-exists -d care /tmp/care_db.before_playwright.dump && rm -f /tmp/care_db.before_playwright.dump; else echo "no before_playwright dump to restore"; fi'
+	$(compose) exec db sh -c 'if [ -f /tmp/care_db.before_playwright.dump ]; then pg_restore -U postgres --clean --if-exists -d care /tmp/care_db.before_playwright.dump && rm -f /tmp/care_db.before_playwright.dump; else echo "no before_playwright dump to restore"; fi'
 
 %:
-	docker compose exec backend bash -c "python manage.py $*"
+	$(compose) exec backend bash -c "python manage.py $*"
+
+.PHONY: frontend
+frontend:
+	REACT_CARE_API_URL=$${REACT_CARE_API_URL:-http://localhost:9000} REACT_PUBLIC_URL=$${REACT_PUBLIC_URL:-http://localhost:4000} npm --prefix frontend run dev

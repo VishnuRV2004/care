@@ -7,3 +7,14 @@ staticfiles
 care/media/
 celerybeat-schedule
 celerybeat*
+frontend/node_modules/
+frontend/build/
+frontend/dev-dist/
+frontend/test-results/
+frontend/test-results-vite/
+frontend/playwright-report/
+frontend/blob-report/
+frontend/tests/.auth/
+frontend/.env.local
+.env
+jwks.b64.txt

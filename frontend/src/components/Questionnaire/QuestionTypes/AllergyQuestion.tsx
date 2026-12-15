@@ -14,7 +14,7 @@ import { useTranslation } from "react-i18next";
 
 import { cn } from "@/lib/utils";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
   Collapsible,
@@ -755,84 +755,93 @@ export function AllergyQuestion({
                     allergy.clinical_status === "resolved" && "line-through",
                   )}
                 >
-                  <CollapsibleTrigger asChild>
-                    <CardHeader
-                      className={cn(
-                        "p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
-                        expandedAllergyIndex !== index &&
-                          "bg-gray-200 border border-gray-300",
-                      )}
-                    >
-                      <div className="flex flex-col space-y-1">
-                        <div className="flex items-center justify-between">
-                          <div className="flex items-center gap-2">
-                            <CardTitle
-                              className={cn(
-                                "text-base text-gray-950 break-words",
-                                allergy.clinical_status === "resolved" &&
-                                  "line-through",
-                                allergy.clinical_status === "inactive" &&
-                                  "opacity-60",
-                              )}
-                              title={allergy.code.display}
-                            >
-                              {allergy.code.display}
-                            </CardTitle>
-                          </div>
-                          <div className="flex items-center gap-2 shrink-0">
-                            {expandedAllergyIndex === index && (
-                              <Button
-                                variant="ghost"
-                                size="icon"
-                                disabled={disabled}
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                  handleRemoveAllergy(index);
-                                }}
-                                className="size-10 p-4 border border-gray-400 bg-white shadow text-destructive"
-                              >
-                                <MinusCircledIcon className="size-5" />
-                              </Button>
+                  <CardHeader
+                    className={cn(
+                      "relative p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
+                      expandedAllergyIndex !== index &&
+                        "bg-gray-200 border border-gray-300",
+                    )}
+                  >
+                    <CollapsibleTrigger
+                      aria-label={`${t(expandedAllergyIndex === index ? "collapse" : "expand")}: ${allergy.code.display ?? ""}`}
+                      className="absolute inset-0 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+                    />
+                    <div className="pointer-events-none flex flex-col space-y-1">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center gap-2">
+                          <CardTitle
+                            className={cn(
+                              "text-base text-gray-950 break-words",
+                              allergy.clinical_status === "resolved" &&
+                                "line-through",
+                              allergy.clinical_status === "inactive" &&
+                                "opacity-60",
                             )}
+                            title={allergy.code.display}
+                          >
+                            {allergy.code.display}
+                          </CardTitle>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {expandedAllergyIndex === index && (
                             <Button
+                              aria-label={t("remove_allergy")}
                               variant="ghost"
                               size="icon"
-                              className="size-10 border border-gray-400 bg-white shadow p-4 pointer-events-none"
+                              disabled={disabled}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleRemoveAllergy(index);
+                              }}
+                              className="relative z-10 pointer-events-auto disabled:pointer-events-auto size-10 p-4 border border-gray-400 bg-white shadow text-destructive"
                             >
-                              {expandedAllergyIndex === index ? (
-                                <ChevronsDownUp className="size-5" />
-                              ) : (
-                                <ChevronsUpDown className="size-5" />
-                              )}
+                              <MinusCircledIcon className="size-5" />
                             </Button>
-                          </div>
-                        </div>
-                        {expandedAllergyIndex !== index && (
-                          <div
-                            className={cn("text-sm mt-1 text-gray-600", {
-                              "line-through":
-                                allergy.clinical_status === "resolved",
-                            })}
-                          >
-                            {t(allergy.category)}
-                            {" · "}
-                            {t(allergy.criticality)}
-                            {" · "}
-                            {t(allergy.verification_status)}
-                            {allergy.last_occurrence && (
-                              <>
-                                {" · "}
-                                {format(
-                                  new Date(allergy.last_occurrence),
-                                  "MMM d, yyyy",
-                                )}
-                              </>
+                          )}
+                          <span
+                            aria-hidden
+                            className={cn(
+                              buttonVariants({
+                                variant: "ghost",
+                                size: "icon",
+                              }),
+                              "size-10 border border-gray-400 bg-white shadow p-4 pointer-events-none",
                             )}
-                          </div>
-                        )}
+                          >
+                            {expandedAllergyIndex === index ? (
+                              <ChevronsDownUp className="size-5" />
+                            ) : (
+                              <ChevronsUpDown className="size-5" />
+                            )}
+                          </span>
+                        </div>
                       </div>
-                    </CardHeader>
-                  </CollapsibleTrigger>
+                      {expandedAllergyIndex !== index && (
+                        <div
+                          className={cn("text-sm mt-1 text-gray-600", {
+                            "line-through":
+                              allergy.clinical_status === "resolved",
+                          })}
+                        >
+                          {t(allergy.category)}
+                          {" · "}
+                          {t(allergy.criticality)}
+                          {" · "}
+                          {t(allergy.verification_status)}
+                          {allergy.last_occurrence && (
+                            <>
+                              {" · "}
+                              {format(
+                                new Date(allergy.last_occurrence),
+                                "MMM d, yyyy",
+                              )}
+                            </>
+                          )}
+                        </div>
+                      )}
+                    </div>
+                  </CardHeader>
+
                   <CollapsibleContent>
                     <CardContent
                       className={cn(

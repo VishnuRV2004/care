@@ -208,6 +208,48 @@ test("on a phone, one row: text style with lists, and formatting, in two menus",
   await expect(content(page).locator("h2")).toHaveText("Twice daily!");
 });
 
+test("a closing formatting menu cannot dismiss the next text-style menu", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await open(page);
+  // Keep the outgoing popup mounted while the next menu opens. Its delayed
+  // final focus must not return to the old trigger or steal the new menu's focus.
+  const exitAnimation = await page.addStyleTag({
+    content:
+      '[data-slot="dropdown-menu-content"][data-closed] { animation-play-state: paused !important; }',
+  });
+  await content(page).click();
+  await page.keyboard.type("Twice daily");
+  await page.keyboard.press("Shift+Home");
+  await control(page, "Formatting").click();
+  const outgoing = page.getByRole("menu").filter({
+    has: page.getByRole("menuitemcheckbox", { name: "Bold", exact: true }),
+  });
+  await outgoing
+    .getByRole("menuitemcheckbox", { name: "Bold", exact: true })
+    .click();
+  await expect(content(page).locator("strong")).toHaveText("Twice daily");
+  await styleMenu(page).click();
+  await expect(outgoing).toHaveCount(1);
+  const incoming = page.locator('[role="menu"][data-open]');
+  await expect(incoming).toBeFocused();
+  await incoming.evaluate((element) =>
+    Promise.all(element.getAnimations().map((animation) => animation.finished)),
+  );
+  await outgoing.evaluate((element) => {
+    for (const animation of element.getAnimations()) animation.finish();
+  });
+  await expect(outgoing).toHaveCount(0);
+  await expect(incoming).toBeFocused();
+  await expect(styleMenu(page)).toHaveAttribute("aria-expanded", "true");
+  await expect(
+    page.getByRole("menuitemcheckbox", { name: "Paragraph", exact: true }),
+  ).toBeVisible();
+  await exitAnimation.evaluate((element) => element.remove());
+  await closeMenu(page);
+});
+
 test("the toolbar shows the formatting at the caret", async ({ page }) => {
   await open(page, "sample");
   await content(page).locator("strong").click();

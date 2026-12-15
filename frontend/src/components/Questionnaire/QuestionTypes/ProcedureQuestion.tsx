@@ -556,74 +556,77 @@ const ProcedureRow = React.memo(function ProcedureRow({
             onOpenChange={setIsOpen}
             key={procedure.id || `procedure-${procedure.code.code}-${index}`}
           >
-            <CollapsibleTrigger asChild nativeButton={false}>
-              <CardHeader
-                className={cn(
-                  "p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
-                  {
-                    "bg-gray-200 border border-gray-300": !isOpen,
-                  },
-                )}
-              >
-                <div className="flex flex-col space-y-1">
-                  <div className="flex items-center justify-between">
-                    <div className="flex-1 min-w-0 mr-2">
-                      <CardTitle
-                        className="text-base text-gray-950 break-words"
-                        title={procedure.code.display}
-                      >
-                        {procedure.code.display}
-                      </CardTitle>
-                    </div>
-                    <div className="flex items-center gap-2 shrink-0">
-                      {isOpen && (
-                        <Button
-                          variant="ghost"
-                          size="icon"
-                          aria-label={t("remove_procedure")}
-                          disabled={
-                            disabled || procedure.status === "entered_in_error"
-                          }
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleRemove();
-                          }}
-                          className="h-10 w-10 p-4 border border-gray-400 bg-white shadow text-destructive"
-                        >
-                          <MinusCircledIcon className="size-5" />
-                        </Button>
-                      )}
-                      {/* Decorative: the whole card header is the toggle. */}
-                      <span
-                        aria-hidden
-                        className={cn(
-                          buttonVariants({ variant: "ghost", size: "icon" }),
-                          "h-10 w-10 border border-gray-400 bg-white shadow p-4 pointer-events-none",
-                        )}
-                      >
-                        {isOpen ? (
-                          <ChevronsDownUp className="size-5" />
-                        ) : (
-                          <ChevronsUpDown className="size-5" />
-                        )}
-                      </span>
-                    </div>
+            <CardHeader
+              className={cn(
+                "relative p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",
+                {
+                  "bg-gray-200 border border-gray-300": !isOpen,
+                },
+              )}
+            >
+              <CollapsibleTrigger
+                aria-label={`${t(isOpen ? "collapse" : "expand")}: ${procedure.code.display ?? ""}`}
+                className="absolute inset-0 rounded-lg cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+              />
+              <div className="pointer-events-none flex flex-col space-y-1">
+                <div className="flex items-center justify-between">
+                  <div className="flex-1 min-w-0 mr-2">
+                    <CardTitle
+                      className="text-base text-gray-950 break-words"
+                      title={procedure.code.display}
+                    >
+                      {procedure.code.display}
+                    </CardTitle>
                   </div>
-                  {!isOpen && (
-                    <div className="text-sm mt-1 text-gray-600">
-                      {[
-                        occurrenceLabel,
-                        t(procedure.status),
-                        procedure.outcome &&
-                          t(`procedure_outcome__${procedure.outcome}`),
-                      ]
-                        .filter(Boolean)
-                        .join(" · ")}
-                    </div>
-                  )}
+                  <div className="flex items-center gap-2 shrink-0">
+                    {isOpen && (
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t("remove_procedure")}
+                        disabled={
+                          disabled || procedure.status === "entered_in_error"
+                        }
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleRemove();
+                        }}
+                        className="relative z-10 pointer-events-auto disabled:pointer-events-auto h-10 w-10 p-4 border border-gray-400 bg-white shadow text-destructive"
+                      >
+                        <MinusCircledIcon className="size-5" />
+                      </Button>
+                    )}
+                    {/* Decorative: the whole card header is the toggle. */}
+                    <span
+                      aria-hidden
+                      className={cn(
+                        buttonVariants({ variant: "ghost", size: "icon" }),
+                        "h-10 w-10 border border-gray-400 bg-white shadow p-4 pointer-events-none",
+                      )}
+                    >
+                      {isOpen ? (
+                        <ChevronsDownUp className="size-5" />
+                      ) : (
+                        <ChevronsUpDown className="size-5" />
+                      )}
+                    </span>
+                  </div>
                 </div>
-              </CardHeader>
-            </CollapsibleTrigger>
+                {!isOpen && (
+                  <div className="text-sm mt-1 text-gray-600">
+                    {[
+                      occurrenceLabel,
+                      t(procedure.status),
+                      procedure.outcome &&
+                        t(`procedure_outcome__${procedure.outcome}`),
+                    ]
+                      .filter(Boolean)
+                      .join(" · ")}
+                  </div>
+                )}
+              </div>
+            </CardHeader>
+
             <CollapsibleContent>
               <CardContent className="p-3 pt-2 space-y-3 rounded-lg bg-gray-50">
                 {mainFields}

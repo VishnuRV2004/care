@@ -56,6 +56,17 @@ class PatientViewSet(EMRModelViewSet):
     filter_backends = [DjangoFilterBackend, OrderingFilter]
     ordering_fields = ["created_date", "modified_date"]
 
+    def authorize_retrieve(self, model_instance):
+        if not (
+            AuthorizationController.call(
+                "can_view_patient_obj", self.request.user, model_instance
+            )
+            or AuthorizationController.call(
+                "can_view_clinical_data", self.request.user, model_instance
+            )
+        ):
+            raise PermissionDenied("Cannot View Patient")
+
     def authorize_update(self, request_obj, model_instance):
         if not AuthorizationController.call(
             "can_write_patient_obj", self.request.user, model_instance
@@ -97,7 +108,10 @@ class PatientViewSet(EMRModelViewSet):
             .select_related("created_by", "updated_by", "geo_organization")
         )
         if self.action != "list":
-            if settings.PATIENT_GLOBAL_EDIT_ACCESS_ENABLED:
+            if (
+                settings.PATIENT_GLOBAL_EDIT_ACCESS_ENABLED
+                and self.request.method not in ("GET", "HEAD", "OPTIONS")
+            ):
                 return qs.filter(external_id=self.kwargs.get("external_id"))
             patient = get_object_or_404(
                 Patient, external_id=self.kwargs.get("external_id")
@@ -413,30 +427,39 @@ class PatientViewSet(EMRModelViewSet):
         value = request_data.value
         if not value and request_config.config["required"]:
             raise ValidationError("Value is required")
-        if value:
-            validate_identifier_config(
-                {"config": request_config.config, "id": request_config.external_id},
-                value,
+        with transaction.atomic():
+            request_config = PatientIdentifierConfig.objects.select_for_update(
+                no_key=True
+            ).get(pk=request_config.pk)
+            patient = Patient.objects.select_for_update(no_key=True).get(pk=patient.pk)
+            if value:
+                try:
+                    validate_identifier_config(
+                        {"config": request_config.config, "config_obj": request_config},
+                        value,
+                        patient,
+                    )
+                except ValueError as e:
+                    raise ValidationError({"value": str(e)}) from e
+            identifiers = PatientIdentifier.objects.filter(
+                patient=patient, config=request_config
             )
-
-        patient_identifier = PatientIdentifier.objects.filter(
-            patient=patient, config=request_config
-        ).first()
-        if patient_identifier and not value:
-            patient_identifier.delete()
-        if not patient_identifier:
-            patient_identifier = PatientIdentifier.objects.create(
-                patient=patient, config=request_config, value=value
-            )
-        patient_identifier.value = value
-        if request_config.facility:
-            patient_identifier.facility = request_config.facility
-        patient_identifier.save()
-        if request_config.facility:
-            patient.build_facility_identifiers(request_config.facility.id)
-        else:
-            patient.build_instance_identifiers()
-        patient.save()
+            if value:
+                patient_identifier = identifiers.first() or PatientIdentifier(
+                    patient=patient,
+                    config=request_config,
+                    facility=request_config.facility,
+                )
+                patient_identifier.value = value
+                patient_identifier.save()
+            else:
+                for patient_identifier in identifiers:
+                    patient_identifier.delete()
+            if request_config.facility:
+                patient.build_facility_identifiers(request_config.facility_id)
+            else:
+                patient.build_instance_identifiers()
+            patient.save()
         # TODO : Retrieve will not send the facility identifiers
         return Response(PatientRetrieveSpec.serialize(patient).to_json())
 

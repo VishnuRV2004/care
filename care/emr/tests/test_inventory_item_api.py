@@ -225,6 +225,81 @@ class InventoryItemAPITest(CareAPITestBase):
             response.data["results"][0]["id"], str(unexpired_inventory.external_id)
         )
 
+    def test_dispensable_after_includes_null_and_boundary_expiry(self):
+        self.client.force_authenticate(user=self.super_user)
+        threshold = datetime.datetime.now(datetime.UTC).replace(microsecond=0)
+        items = [
+            self.create_inventory_item(
+                facility=self.facility,
+                location=self.facility_location,
+                expiration_date=expiry,
+            )
+            for expiry in (
+                None,
+                threshold,
+                threshold + datetime.timedelta(days=1),
+                threshold - datetime.timedelta(seconds=1),
+            )
+        ]
+        response = self.client.get(
+            self.base_url, {"dispensable_after": threshold.isoformat()}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            {item["id"] for item in response.data["results"]},
+            {str(item.external_id) for item in items[:3]},
+        )
+        # The old explicit range keeps its original null-excluding semantics.
+        response = self.client.get(
+            self.base_url, {"product_expiration_date_after": threshold.isoformat()}
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            {item["id"] for item in response.data["results"]},
+            {str(item.external_id) for item in items[1:3]},
+        )
+        response = self.client.get(self.base_url, {"dispensable_after": "invalid-date"})
+        self.assertEqual(response.status_code, 400)
+
+    def test_lot_number_search_is_case_insensitive_and_composes_with_filters(self):
+        self.client.force_authenticate(user=self.super_user)
+        now = datetime.datetime.now(datetime.UTC)
+        matching = self.create_inventory_item(
+            facility=self.facility,
+            location=self.facility_location,
+            expiration_date=None,
+            batch={"lot_number": "ABC-123"},
+        )
+        for expiry, batch in (
+            (now - datetime.timedelta(days=1), {"lot_number": "abc-123"}),
+            (None, {"lot_number": "different"}),
+            (None, None),
+        ):
+            self.create_inventory_item(
+                facility=self.facility,
+                location=self.facility_location,
+                expiration_date=expiry,
+                batch=batch,
+            )
+        response = self.client.get(
+            self.base_url,
+            {
+                "lot_number": "bc-12",
+                "dispensable_after": now.date().isoformat(),
+                "product_knowledge": str(
+                    matching.product.product_knowledge.external_id
+                ),
+            },
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            [item["id"] for item in response.data["results"]],
+            [str(matching.external_id)],
+        )
+        response = self.client.get(self.base_url, {"lot_number": "Bc-12"})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["count"], 2)
+
     def test_listing_inventory_items_include_children_filter(self):
         self.client.force_authenticate(user=self.super_user)
         child_location = self.create_facility_location(

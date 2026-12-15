@@ -20,7 +20,7 @@ from care.emr.api.viewsets.scheduling.schedule import get_schedulable_resource
 from care.emr.models import AvailabilityException, Schedule, TokenBooking
 from care.emr.models.patient import Patient
 from care.emr.models.scheduling.booking import TokenSlot
-from care.emr.models.scheduling.schedule import Availability
+from care.emr.models.scheduling.schedule import Availability, SchedulableResource
 from care.emr.resources.action.spec import ActionContextOptions
 from care.emr.resources.charge_item.apply_charge_item_definition import (
     apply_charge_item_definition,
@@ -43,7 +43,6 @@ from care.emr.resources.tag.config_spec import TagResource, TagSetRequest
 from care.emr.tagging.base import SingleFacilityTagManager
 from care.facility.models.facility import Facility
 from care.security.authorization import AuthorizationController
-from care.utils.lock import Lock
 from care.utils.shortcuts import get_object_or_404
 from care.utils.time_util import care_now
 
@@ -130,7 +129,15 @@ def convert_availability_and_exceptions_to_slots(availabilities, exceptions, day
 
 
 def lock_create_appointment(token_slot, patient, created_by, note):
-    with Lock(f"booking:resource:{token_slot.resource.id}"), transaction.atomic():
+    with transaction.atomic():
+        # Database locks live until the outer transaction commits, including a
+        # reschedule. Refresh the slot only after serializing resource mutations.
+        SchedulableResource.objects.select_for_update().get(pk=token_slot.resource_id)
+        try:
+            token_slot = TokenSlot.objects.select_for_update().get(pk=token_slot.pk)
+        except TokenSlot.DoesNotExist as e:
+            # The schedule or availability was removed while this booking waited.
+            raise ValidationError("Slot is no longer available") from e
         if token_slot.end_datetime < timezone.now():
             raise ValidationError("Slot is already past")
         if token_slot.allocated >= token_slot.availability.tokens_per_slot:

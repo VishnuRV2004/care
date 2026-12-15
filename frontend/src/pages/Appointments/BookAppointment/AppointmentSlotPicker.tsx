@@ -270,7 +270,7 @@ export function AppointmentSlotList({
           )}
           {!!slots?.length &&
             filteredSlotGroups.map(({ availability, slots }) => (
-              <div key={availability.name} className="flex flex-col">
+              <div key={availability.id} className="flex flex-col">
                 <div className="flex flex-row gap-2 items-center mb-2 mt-2 sm:mt-0">
                   <ClipboardCheck size={16} />
                   <span className="text-sm font-medium text-gray-700">
@@ -336,7 +336,7 @@ export const TokenSlotButton = ({
       variant={selectedSlotId === slot.id ? "primary" : "outline"}
       aria-pressed={selectedSlotId === slot.id}
       onClick={onClick}
-      disabled={slot.allocated === availability.tokens_per_slot}
+      disabled={slot.allocated >= availability.tokens_per_slot}
       className={cn(
         "flex flex-col items-center group gap-0 w- relative",
         className,
