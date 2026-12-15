@@ -1,0 +1,59 @@
+# Running the combined CARE HMS repository
+
+Use Docker with Compose for the backend and Node.js 24 for the frontend.
+The bundled development fixtures contain fictional hospital and patient data.
+
+From the repository root, build and start the backend services.
+
+```sh
+make build
+make up
+make migrate
+make load-fixtures
+```
+
+Install the frontend packages and start its development server in another terminal.
+
+```sh
+npm --prefix frontend ci
+make frontend
+```
+
+Open `http://localhost:4000`. The root `frontend` target points the UI at
+`http://localhost:9000` and uses `http://localhost:4000` as its public URL. Set
+`REACT_CARE_API_URL` explicitly when using another
+development backend. For direct commands inside `frontend/`, create an ignored
+`.env.local` containing `REACT_CARE_API_URL=http://localhost:9000` and
+`REACT_PUBLIC_URL=http://localhost:4000`.
+
+The fixture guide at `care/fixtures/fixtures.md` describes the synthetic staff
+accounts and linked patient, booking, pharmacy and billing examples.
+
+## Verification
+
+```sh
+make test
+cd frontend
+npm run typecheck
+npm run lint
+npm run test:unit
+REACT_CARE_API_URL=http://localhost:9000 npm run build
+npm run playwright:test
+```
+
+Lint checks the source and browser-test projects in separate processes. Each
+process has a 4 GB Node heap and uses the existing ESLint rules. This releases the
+source TypeScript program before constructing the test program. Arguments such
+as `--quiet` and `--fix` are forwarded to both projects. Type checking also uses
+a 4 GB heap. Allow memory for the backend and browser alongside these processes.
+
+Root GitHub Actions run the frontend checks and browser tests against the
+backend source from the same checkout. Test artifacts contain only synthetic
+data. The backend Docker context excludes frontend dependencies, builds and
+saved browser authentication.
+
+Stop the backend services when finished.
+
+```sh
+make down
+```
