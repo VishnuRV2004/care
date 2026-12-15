@@ -16,6 +16,7 @@ permissions:
 env:
   HUSKY: "0"
   REACT_CARE_API_URL: http://localhost:9000
+  REACT_ENABLE_QUESTIONNAIRE_DRAFT: "true"
   REACT_PUBLIC_URL: http://localhost:4000
 
 jobs:
