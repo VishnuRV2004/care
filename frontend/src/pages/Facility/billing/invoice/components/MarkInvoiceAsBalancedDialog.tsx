@@ -14,9 +14,9 @@ import {
 } from "@/components/ui/alert-dialog";
 import { MonetaryDisplay } from "@/components/ui/monetary-display";
 
+import { getInvoiceOutstanding } from "@/pages/Facility/billing/invoice/balance";
 import { InvoiceRead } from "@/types/billing/invoice/invoice";
 
-import { multiply, subtract } from "@/Utils/decimal";
 import { ShortcutBadge } from "@/Utils/keyboardShortcutComponents";
 
 interface MarkInvoiceAsBalancedDialogProps {
@@ -56,12 +56,9 @@ export function MarkInvoiceAsBalancedDialog({
 }: MarkInvoiceAsBalancedDialogProps) {
   const { t } = useTranslation();
 
-  const outstandingBalance = subtract(
-    subtract(invoice.total_gross, invoice.total_payments),
-    multiply(invoice.total_credit_notes || "0", invoice.is_refund ? -1 : 1),
-  );
+  const outstandingBalance = getInvoiceOutstanding(invoice);
 
-  const hasOutstandingBalance = parseFloat(outstandingBalance.toString()) > 0;
+  const hasOutstandingBalance = !outstandingBalance.isZero();
 
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
@@ -112,7 +109,7 @@ export function MarkInvoiceAsBalancedDialog({
                     className="text-yellow-600 size-5 mt-0.5 shrink-0"
                   />
                   <p className="text-sm text-yellow-800">
-                    {t("mark_as_balanced_warning")}
+                    {t("mark_as_balanced_outstanding_warning")}
                   </p>
                 </div>
               )}

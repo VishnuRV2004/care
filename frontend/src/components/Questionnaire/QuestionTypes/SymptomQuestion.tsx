@@ -446,7 +446,7 @@ const SymptomRow = React.memo(function SymptomRow({
             onOpenChange={setIsOpen}
             key={symptom.id || `symptom-${symptom.code.code}-${index}`}
           >
-            <CollapsibleTrigger asChild>
+            <CollapsibleTrigger asChild nativeButton={false}>
               <CardHeader
                 className={cn(
                   "p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",

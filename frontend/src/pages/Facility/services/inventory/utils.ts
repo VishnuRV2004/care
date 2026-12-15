@@ -15,3 +15,16 @@ export const getExpirationDateThresholdForDispensing = () => {
 
   return endOfMonth(date);
 };
+
+/** Include undated stock as well as dated lots beyond the dispensing threshold. */
+export const getDispensableInventoryQueryParams = (
+  productKnowledgeId: string,
+  lotNumber?: string,
+) => ({
+  product_knowledge: productKnowledgeId,
+  status: "active",
+  net_content_gt: 0,
+  ordering: "product__expiration_date,created_date",
+  dispensable_after: getExpirationDateThresholdForDispensing().toISOString(),
+  lot_number: lotNumber?.trim() || undefined,
+});

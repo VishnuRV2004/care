@@ -70,13 +70,11 @@ export const groupSlotsByAvailability = (slots: TokenSlot[]) => {
       continue;
     }
     // skip fully allocated slots
-    if (slot.allocated === slot.availability.tokens_per_slot) {
+    if (slot.allocated >= slot.availability.tokens_per_slot) {
       continue;
     }
     const availability = slot.availability;
-    const existing = result.find(
-      (r) => r.availability.name === availability.name,
-    );
+    const existing = result.find((r) => r.availability.id === availability.id);
     if (existing) {
       existing.slots.push(slot);
     } else {

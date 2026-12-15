@@ -5,7 +5,7 @@ import { AppSidebar, SidebarFor } from "@/components/ui/sidebar/app-sidebar";
 import { AppSidebarProvider } from "@/components/ui/sidebar/app-sidebar-provider";
 import { WorkspaceHeader } from "@/components/ui/sidebar/workspace-header";
 
-import ErrorBoundary from "@/components/Common/ErrorBoundary";
+import { RouteErrorBoundary } from "@/components/Common/ErrorBoundary";
 import BrowserWarning from "@/components/ErrorPages/BrowserWarning";
 import ErrorPage from "@/components/ErrorPages/DefaultErrorPage";
 
@@ -32,9 +32,9 @@ function PatientPage({ children }: { children: React.ReactNode }) {
         )}
         data-cui-page
       >
-        <ErrorBoundary fallback={<ErrorPage forError="PAGE_LOAD_ERROR" />}>
+        <RouteErrorBoundary fallback={<ErrorPage forError="PAGE_LOAD_ERROR" />}>
           {children}
-        </ErrorBoundary>
+        </RouteErrorBoundary>
       </div>
       <PatientBottomNav />
     </>

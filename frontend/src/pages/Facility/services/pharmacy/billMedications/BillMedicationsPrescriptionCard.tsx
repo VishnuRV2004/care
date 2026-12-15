@@ -579,6 +579,7 @@ const MedicineLineItem = ({
     canAutoSelectInventoryItems,
     isAutoSelectingInventoryItems,
     autoSelectInventoryItems,
+    isAutoSelectInventoryError,
   } = useInventoryItemsAutoSelect({
     facilityId,
     locationId,
@@ -654,6 +655,7 @@ const MedicineLineItem = ({
                 className="absolute top-1/2 -translate-y-1/2 -right-2.75 size-5 z-10 text-gray-500"
                 size="xs"
                 title={t("auto_select_lots")}
+                aria-label={t("auto_select_lots")}
               >
                 <RefreshCcwIcon
                   className={cn(
@@ -664,6 +666,11 @@ const MedicineLineItem = ({
             )}
 
             <div className="flex flex-col divide-y divide-gray-200 h-full w-full">
+              {isAutoSelectInventoryError && (
+                <p role="alert" className="px-3 py-2 text-sm text-red-700">
+                  {t("auto_select_inventory_error")}
+                </p>
+              )}
               {effectiveProductKnowledge &&
                 lots.map((lot, index) => (
                   <div

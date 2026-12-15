@@ -786,6 +786,8 @@ export function ResponseCard({
     isStructured && structuredType
       ? properCase(structuredType.replace(/_/g, " "))
       : item.questionnaire?.title || "";
+  const titleQuestionnaireId =
+    item.questionnaire_latest_revision_id ?? item.questionnaire?.id;
   const isEnteredInError =
     item.status === QuestionnaireResponseStatus.EnteredInError;
   // Follows the status until the user toggles it, so a response that is
@@ -805,77 +807,80 @@ export function ResponseCard({
       )}
     >
       <Collapsible open={isExpanded} onOpenChange={setToggledOpen}>
-        <CollapsibleTrigger asChild className="cursor-pointer">
-          <CardHeader
-            className={cn(
-              "flex flex-row items-center",
-              presentation === "panel"
-                ? "gap-2 space-y-0 px-3 py-2"
-                : "py-2 px-3",
-              presentation === "panel" &&
-                isExpanded &&
-                "border-b border-gray-200",
-              isEnteredInError && "hover:bg-gray-50",
-            )}
-          >
-            {showTitle && (
-              <CardTitle
-                className={cn(
-                  presentation === "panel"
-                    ? "min-w-0 break-words text-sm font-bold tracking-wide text-gray-600 uppercase"
-                    : "text-base font-medium",
-                  onTitleClick &&
-                    !isEnteredInError &&
-                    "cursor-pointer hover:bg-gray-100 rounded px-1.5 py-0.5",
-                )}
-                onClick={(e) => {
-                  if (
-                    item.questionnaire?.id &&
-                    onTitleClick &&
-                    !isEnteredInError
-                  ) {
-                    e.stopPropagation();
+        <CardHeader
+          className={cn(
+            "flex flex-row items-center",
+            presentation === "panel"
+              ? "gap-2 space-y-0 px-3 py-2"
+              : "py-2 px-3",
+            presentation === "panel" &&
+              isExpanded &&
+              "border-b border-gray-200",
+            isEnteredInError && "hover:bg-gray-50",
+          )}
+        >
+          {showTitle && (
+            <CardTitle
+              className={cn(
+                presentation === "panel"
+                  ? "min-w-0 break-words text-sm font-bold tracking-wide text-gray-600 uppercase"
+                  : "min-w-0 text-base font-medium",
+              )}
+            >
+              {onTitleClick && titleQuestionnaireId && !isEnteredInError ? (
+                <button
+                  type="button"
+                  className="rounded px-1.5 py-0.5 text-left hover:bg-gray-100 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                  onClick={() => {
                     // The live form, not the version this was filed on.
-                    onTitleClick(
-                      item.questionnaire_latest_revision_id ??
-                        item.questionnaire.id,
-                    );
-                  }
-                }}
-              >
-                {title}
-              </CardTitle>
-            )}
-            {isEnteredInError && (
-              <Badge variant="destructive" className="ml-2">
-                {t("entered_in_error")}
-              </Badge>
-            )}
-            <div className="ml-auto flex shrink-0 items-center gap-1">
-              {isEnteredInError && (
-                <ChevronDown
-                  className={cn(
-                    "size-4 transition-transform text-gray-500",
-                    isExpanded && "rotate-180",
-                  )}
+                    onTitleClick(titleQuestionnaireId);
+                  }}
+                >
+                  {title}
+                </button>
+              ) : (
+                <CollapsibleTrigger className="cursor-pointer rounded text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring">
+                  {title}
+                </CollapsibleTrigger>
+              )}
+            </CardTitle>
+          )}
+          {isEnteredInError && (
+            <Badge variant="destructive" className="ml-2">
+              {t("entered_in_error")}
+            </Badge>
+          )}
+          <div className="ml-auto flex shrink-0 items-center gap-1">
+            <CollapsibleTrigger
+              render={<Button variant="ghost" size="icon-sm" />}
+              aria-label={(
+                t(isExpanded ? "collapse" : "expand") +
+                " " +
+                title
+              ).trim()}
+            >
+              <ChevronDown
+                className={cn(
+                  "size-4 transition-transform text-gray-500",
+                  isExpanded && "rotate-180",
+                )}
+              />
+            </CollapsibleTrigger>
+            {!isPrintPreview && (
+              <div onClick={(e) => e.stopPropagation()}>
+                <ResponseActionsMenu
+                  item={item}
+                  patientId={patientId}
+                  encounterId={encounterId}
+                  allEncounters={allEncounters}
+                  facilityId={facilityId}
+                  readOnly={readOnly}
+                  embedded={embedded}
                 />
-              )}
-              {!isPrintPreview && (
-                <div onClick={(e) => e.stopPropagation()}>
-                  <ResponseActionsMenu
-                    item={item}
-                    patientId={patientId}
-                    encounterId={encounterId}
-                    allEncounters={allEncounters}
-                    facilityId={facilityId}
-                    readOnly={readOnly}
-                    embedded={embedded}
-                  />
-                </div>
-              )}
-            </div>
-          </CardHeader>
-        </CollapsibleTrigger>
+              </div>
+            )}
+          </div>
+        </CardHeader>
         <CollapsibleContent>
           <CardContent
             className={

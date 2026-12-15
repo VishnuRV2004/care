@@ -58,7 +58,6 @@ function TagConfigCard({
   onArchive?: (config: TagConfig) => void;
 }) {
   const { t } = useTranslation();
-  const [showArchiveDialog, setShowArchiveDialog] = useState(false);
 
   return (
     <Card>
@@ -97,28 +96,14 @@ function TagConfigCard({
           </div>
           <div className="flex items-center gap-2">
             {showArchiveAction && onArchive && config.status !== "archived" && (
-              <>
-                <Button
-                  variant="destructive"
-                  size="sm"
-                  onClick={() => setShowArchiveDialog(true)}
-                >
-                  <CareIcon icon="l-trash" className="size-4" />
-                </Button>
-                <ConfirmActionDialog
-                  open={showArchiveDialog}
-                  onOpenChange={setShowArchiveDialog}
-                  title={t("archive_child_tag")}
-                  description={t("archive_child_tag_confirmation", {
-                    name: config.display,
-                  })}
-                  variant="destructive"
-                  onConfirm={() => {
-                    onArchive(config);
-                  }}
-                  confirmText={t("archive")}
-                />
-              </>
+              <Button
+                variant="destructive"
+                size="sm"
+                aria-label={t("archive_named_tag", { name: config.display })}
+                onClick={() => onArchive(config)}
+              >
+                <CareIcon icon="l-trash" className="size-4" />
+              </Button>
             )}
             <Button
               variant="outline"
@@ -194,7 +179,7 @@ export default function TagConfigTable({
             config={config}
             onView={onView}
             showArchiveAction={showArchiveAction}
-            onArchive={onArchive}
+            onArchive={onArchive ? setTagConfigToArchive : undefined}
           />
         ))}
       </div>
@@ -278,36 +263,15 @@ export default function TagConfigTable({
                       {showArchiveAction &&
                         onArchive &&
                         config.status !== "archived" && (
-                          <>
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              className="text-red-600 hover:text-red-700"
-                              onClick={() => setTagConfigToArchive(config)}
-                            >
-                              <CareIcon icon="l-trash" className="size-4" />
-                              {t("archive")}
-                            </Button>
-                            <ConfirmActionDialog
-                              open={!!tagConfigToArchive}
-                              onOpenChange={(open) =>
-                                !open && setTagConfigToArchive(null)
-                              }
-                              title={t("archive_child_tag")}
-                              description={
-                                <>
-                                  {t("archive_child_tag_confirmation", {
-                                    name: tagConfigToArchive?.display,
-                                  })}
-                                </>
-                              }
-                              variant="destructive"
-                              onConfirm={() => {
-                                onArchive(tagConfigToArchive!);
-                              }}
-                              confirmText={t("archive")}
-                            />
-                          </>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            className="text-red-600 hover:text-red-700"
+                            onClick={() => setTagConfigToArchive(config)}
+                          >
+                            <CareIcon icon="l-trash" className="size-4" />
+                            {t("archive")}
+                          </Button>
                         )}
                     </div>
                   </TableCell>
@@ -317,6 +281,19 @@ export default function TagConfigTable({
           </Table>
         </div>
       </div>
+      <ConfirmActionDialog
+        open={!!tagConfigToArchive}
+        onOpenChange={(open) => !open && setTagConfigToArchive(null)}
+        title={t("archive_child_tag")}
+        description={t("archive_child_tag_confirmation", {
+          name: tagConfigToArchive?.display,
+        })}
+        variant="destructive"
+        onConfirm={() => {
+          if (tagConfigToArchive) onArchive?.(tagConfigToArchive);
+        }}
+        confirmText={t("archive")}
+      />
     </>
   );
 }

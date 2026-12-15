@@ -948,7 +948,7 @@ const DiagnosisItem: React.FC<DiagnosisItemProps> = ({
           onOpenChange={setIsOpen}
           key={diagnosis.id || `diagnosis-${diagnosis.code.code}`}
         >
-          <CollapsibleTrigger asChild>
+          <CollapsibleTrigger asChild nativeButton={false}>
             <CardHeader
               className={cn(
                 "p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",

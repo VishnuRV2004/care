@@ -1,3 +1,7 @@
+import {
+  getInvoiceOutstanding,
+  getInvoicePaymentDefault,
+} from "@/pages/Facility/billing/invoice/balance";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
@@ -216,6 +220,7 @@ const PaymentReconciliationSheetBase = ({
   const queryClient = useQueryClient();
 
   const formRef = useRef<HTMLFormElement>(null);
+  const initializedPayment = useRef<string | null>(null);
   const [selectedLocationObject, setSelectedLocationObject] = useAtom(
     paymentReconcilationLocationAtom(facilityId),
   );
@@ -270,7 +275,7 @@ const PaymentReconciliationSheetBase = ({
       const tendered = isValidDecimal(tenderedAmount) ? tenderedAmount : "0";
       form.setValue(
         "returned_amount",
-        round(Decimal.max(0, tendered).minus(paid)),
+        round(Decimal.max(0, new Decimal(tendered).minus(paid))),
       );
       form.setValue("reference_number", "");
     } else {
@@ -293,13 +298,11 @@ const PaymentReconciliationSheetBase = ({
         const currentInvoice = await callApi(invoiceApi.retrieveInvoice, {
           pathParams: { facilityId, invoiceId },
         });
-        const netPaid = new Decimal(currentInvoice.total_payments).minus(
-          currentInvoice.total_credit_notes,
-        );
+        const outstanding = getInvoiceOutstanding(currentInvoice);
         if (
           currentInvoice.status !== InvoiceStatus.issued ||
           currentInvoice.is_refund ||
-          !netPaid.equals(currentInvoice.total_gross)
+          !outstanding.isZero()
         ) {
           return currentInvoice;
         }
@@ -406,9 +409,18 @@ const PaymentReconciliationSheetBase = ({
   );
 
   useEffect(() => {
+    if (!open) {
+      initializedPayment.current = null;
+      return;
+    }
+    if (isExtensionsLoading) return;
+    const paymentContext = `${invoice?.id}/${accountId}/${isCreditNote}`;
+    // Invoice refreshes must not overwrite an amount staff has chosen to enter.
+    if (initializedPayment.current === paymentContext) return;
+    initializedPayment.current = paymentContext;
     if (open) {
-      const initialAmount = invoice?.total_gross
-        ? round(new Decimal(invoice.total_gross).abs())
+      const initialAmount = invoice
+        ? round(getInvoicePaymentDefault(invoice, isCreditNote))
         : "";
 
       // Determine the default payment method
@@ -443,7 +455,14 @@ const PaymentReconciliationSheetBase = ({
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, invoice, accountId, isCreditNote, ext.defaults]);
+  }, [
+    open,
+    invoice,
+    accountId,
+    isCreditNote,
+    ext.defaults,
+    isExtensionsLoading,
+  ]);
 
   const handleSheetOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
@@ -507,13 +526,11 @@ const PaymentReconciliationSheetBase = ({
                       {invoice ? (
                         <>
                           <p className="text-sm text-gray-600 mb-1">
-                            {isCreditNote ? t("refund_given") : t("amount_due")}
+                            {t("outstanding_balance")}
                           </p>
                           <p className="text-3xl font-bold text-gray-900">
                             <MonetaryDisplay
-                              amount={new Decimal(invoice.total_gross)
-                                .minus(invoice.total_payments)
-                                .toString()}
+                              amount={getInvoiceOutstanding(invoice)}
                             />
                           </p>
                         </>
@@ -902,9 +919,7 @@ function PaymentReconciliationSuccessView({
 
   const isFullyPaid = useMemo(() => {
     if (!invoice) return false;
-    return new Decimal(invoice.total_gross)
-      .minus(invoice.total_payments)
-      .lte(0);
+    return getInvoiceOutstanding(invoice).isZero();
   }, [invoice]);
 
   const canMarkAsBalanced =

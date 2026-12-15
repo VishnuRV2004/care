@@ -17,7 +17,6 @@ import {
   MedicationDispenseUpsert,
 } from "@/types/emr/medicationDispense/medicationDispense";
 import medicationDispenseApi from "@/types/emr/medicationDispense/medicationDispenseApi";
-import { MedicationCategory } from "@/types/emr/medicationRequest/medicationRequest";
 import { BatchRequestObject, useBatchRequest } from "@/Utils/request/batch";
 import { HttpMethod } from "@/Utils/request/types";
 
@@ -78,7 +77,7 @@ const DISPENSE_STATUS_BY_ORDER_STATUS: Partial<
   [DispenseOrderStatus.completed]: MedicationDispenseStatus.completed,
 };
 
-function buildDispenseUpdate(
+export function buildDispenseUpdate(
   { newStatus }: UpdateDispenseOrderStatusArgs,
   dispenses: MedicationDispenseRead[],
 ): BatchRequestObject<{ datapoints: MedicationDispenseUpsert[] }> | null {
@@ -104,7 +103,7 @@ function buildDispenseUpdate(
   const datapoints: MedicationDispenseUpsert[] = inFlight.map((dispense) => ({
     id: dispense.id,
     status: targetStatus,
-    category: MedicationCategory.outpatient,
+    category: dispense.category,
     when_prepared: dispense.when_prepared,
     dosage_instruction: dispense.dosage_instruction,
   }));

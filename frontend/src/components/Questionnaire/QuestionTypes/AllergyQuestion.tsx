@@ -755,7 +755,7 @@ export function AllergyQuestion({
                     allergy.clinical_status === "resolved" && "line-through",
                   )}
                 >
-                  <CollapsibleTrigger asChild>
+                  <CollapsibleTrigger asChild nativeButton={false}>
                     <CardHeader
                       className={cn(
                         "p-2 rounded-lg shadow-none bg-gray-50 cursor-pointer active:bg-gray-100 transition-colors",

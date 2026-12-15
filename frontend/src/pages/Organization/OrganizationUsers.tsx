@@ -136,7 +136,12 @@ export default function OrganizationUsers({
   const openAddUserSheet = qParams.sheet === "add";
   const openLinkUserSheet = qParams.sheet === "link";
 
-  const { data: users, isFetching: isFetchingUsers } = useQuery({
+  const {
+    data: users,
+    isFetching: isFetchingUsers,
+    isError: isUsersError,
+    refetch: refetchUsers,
+  } = useQuery({
     queryKey: [
       "organizationUsers",
       id,
@@ -297,6 +302,24 @@ export default function OrganizationUsers({
                             </TableCell>
                           </TableRow>
                         ))
+                      ) : isUsersError ? (
+                        <TableRow>
+                          <TableCell
+                            colSpan={isServiceAccount ? 3 : 5}
+                            className="p-6 text-center"
+                          >
+                            <div role="alert" className="space-y-2">
+                              <p>{t("organization_users_load_error")}</p>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                onClick={() => refetchUsers()}
+                              >
+                                {t("retry")}
+                              </Button>
+                            </div>
+                          </TableCell>
+                        </TableRow>
                       ) : !users?.results?.length ? (
                         <TableRow>
                           <TableCell
