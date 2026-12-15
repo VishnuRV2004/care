@@ -738,6 +738,151 @@ class EncounterAPITests(CareAPITestBase):
         )
         self.assertEqual(patient_identifier.value, "EXPLICIT-VALUE")
 
+    def _set_identifier(self, config, **payload):
+        self.unrelated_identifier_values = [
+            {"config": str(identifier.config.external_id), "value": identifier.value}
+            for identifier in PatientIdentifier.objects.filter(
+                patient=self.patient, config__facility=self.facility
+            ).exclude(config=config)
+        ]
+        return self.client.post(
+            reverse(
+                "encounter-set-facility-identifier",
+                kwargs={"external_id": self.encounter.external_id},
+            ),
+            {"identifier": str(config.external_id), **payload},
+            format="json",
+        )
+
+    def _assert_facility_identifier(self, config, value):
+        self.patient.refresh_from_db()
+        cached = self.patient.facility_identifiers.get(str(self.facility.pk), [])
+        expected = (
+            []
+            if value is None
+            else [{"config": str(config.external_id), "value": value}]
+        )
+        self.assertEqual(
+            [
+                identifier
+                for identifier in cached
+                if identifier["config"] == str(config.external_id)
+            ],
+            expected,
+        )
+        self.assertCountEqual(
+            [
+                identifier
+                for identifier in cached
+                if identifier["config"] != str(config.external_id)
+            ],
+            self.unrelated_identifier_values,
+        )
+        self.assertCountEqual(
+            [
+                {
+                    "config": str(identifier.config.external_id),
+                    "value": identifier.value,
+                }
+                for identifier in PatientIdentifier.objects.filter(
+                    patient=self.patient, config__facility=self.facility
+                ).exclude(config=config)
+            ],
+            self.unrelated_identifier_values,
+        )
+        response = self.client.get(
+            self._get_detail_url(self.facility.external_id, self.patient.external_id)
+        )
+        self.assertEqual(response.status_code, 200)
+        visible = [
+            {"config": identifier["config"]["id"], "value": identifier["value"]}
+            for identifier in response.data["patient"]["facility_identifiers"]
+        ]
+        self.assertEqual(
+            [
+                identifier
+                for identifier in visible
+                if identifier["config"] == str(config.external_id)
+            ],
+            expected,
+        )
+        self.assertCountEqual(
+            [
+                identifier
+                for identifier in visible
+                if identifier["config"] != str(config.external_id)
+            ],
+            self.unrelated_identifier_values,
+        )
+
+    def test_identifier_default_is_generated_validated_and_visible_immediately(self):
+        self.client.force_authenticate(user=self.superuser)
+        config = self._create_identifier_config(
+            self.facility,
+            default_value="f'ID-{patient_count}'",
+            unique=True,
+            regex="^ID-[0-9]+$",
+        )
+        response = self._set_identifier(config, set_default=True)
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            PatientIdentifier.objects.get(patient=self.patient, config=config).value,
+            "ID-0",
+        )
+        self._assert_facility_identifier(config, "ID-0")
+        response = self._set_identifier(config, value="ID-0")
+        self.assertEqual(response.status_code, 200)
+        self._assert_facility_identifier(config, "ID-0")
+
+    def test_identifier_update_and_null_deletion_refresh_cache(self):
+        self.client.force_authenticate(user=self.superuser)
+        config = self._create_identifier_config(self.facility)
+        retained_identifier = None
+        for value in ("ORIGINAL", "UPDATED", None, None):
+            with self.subTest(value=value):
+                response = self._set_identifier(config, value=value)
+                self.assertEqual(response.status_code, 200)
+                self._assert_facility_identifier(config, value)
+                self.assertEqual(
+                    PatientIdentifier.objects.filter(
+                        patient=self.patient, config=config
+                    ).count(),
+                    0 if value is None else 1,
+                )
+                if value is not None:
+                    retained_identifier = PatientIdentifier.objects.get(
+                        patient=self.patient, config=config
+                    )
+                else:
+                    retained = PatientIdentifier._base_manager.get(  # noqa: SLF001
+                        pk=retained_identifier.pk
+                    )
+                    self.assertTrue(retained.deleted)
+                    self.assertEqual(retained.value, "UPDATED")
+                    self.assertEqual(
+                        retained.external_id, retained_identifier.external_id
+                    )
+                    self.assertEqual(
+                        retained.created_date, retained_identifier.created_date
+                    )
+
+    def test_identifier_rejects_missing_invalid_default_and_required_deletion(self):
+        self.client.force_authenticate(user=self.superuser)
+        config = self._create_identifier_config(
+            self.facility, required=True, regex="^VALID$"
+        )
+        response = self._set_identifier(config, set_default=True)
+        self.assertEqual(response.status_code, 400)
+        config.config["default_value"] = "'INVALID'"
+        config.save()
+        response = self._set_identifier(config, set_default=True)
+        self.assertEqual(response.status_code, 400)
+        response = self._set_identifier(config, value="VALID")
+        self.assertEqual(response.status_code, 200)
+        response = self._set_identifier(config, value=None)
+        self.assertEqual(response.status_code, 400)
+        self._assert_facility_identifier(config, "VALID")
+
 
 class EncounterOrganizationAPITests(CareAPITestBase):
     def setUp(self):

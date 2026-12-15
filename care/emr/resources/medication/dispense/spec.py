@@ -159,7 +159,7 @@ class MedicationDispenseWriteSpec(BaseMedicationDispenseSpec):
         )
         obj.item = get_object_or_404(
             InventoryItem.objects.filter(
-                external_id=self.item, location__facility=obj.encounter.facility
+                external_id=self.item, location=obj.location
             ).only("id")
         )
         obj._fully_dispensed = self.fully_dispensed  # noqa # SLF001

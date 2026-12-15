@@ -117,7 +117,7 @@ class Patient(EMRBaseModel):
     def build_facility_identifiers(self, facility_id):
         if not self.facility_identifiers:
             self.facility_identifiers = {}
-        self.facility_identifiers[facility_id] = [
+        self.facility_identifiers[str(facility_id)] = [
             {"config": str(x.config.external_id), "value": x.value}
             for x in PatientIdentifier.objects.filter(
                 patient=self, config__facility_id=facility_id

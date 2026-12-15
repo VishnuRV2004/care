@@ -4,6 +4,7 @@ from django.urls import reverse
 from django.utils import timezone
 from model_bakery import baker
 
+from care.emr.models.payment_reconciliation import PaymentReconciliation
 from care.emr.resources.payment_reconciliation.spec import (
     PaymentReconciliationIssuerTypeOptions,
     PaymentReconciliationKindOptions,
@@ -66,6 +67,30 @@ class PaymentReconciliationAPITest(CareAPITestBase):
         )
         self.base_url = self.get_base_url()
         self.facility_location = self.create_facility_location(facility=self.facility)
+
+    def test_reject_negative_cash_amounts_for_payments_and_refunds(self):
+        self.client.force_authenticate(user=self.user)
+        self.attach_role_facility_organization_user(
+            self.facility_organization, self.user, self.role
+        )
+        for is_credit_note in (False, True):
+            for tendered, returned in (("0", "-100"), ("-10", "-20"), ("-10", "0")):
+                with self.subTest(
+                    is_credit_note=is_credit_note, tendered=tendered, returned=returned
+                ):
+                    data = self.generate_payment_reconciliation_data()
+                    data.update(
+                        tendered_amount=tendered,
+                        returned_amount=returned,
+                        is_credit_note=is_credit_note,
+                        amount="100",
+                    )
+                    before_count = PaymentReconciliation.objects.count()
+                    response = self.client.post(self.base_url, data=data, format="json")
+                    self.assertEqual(response.status_code, 400)
+                    self.assertEqual(
+                        PaymentReconciliation.objects.count(), before_count
+                    )
 
     def get_base_url(self, facility_external_id=None):
         return reverse(

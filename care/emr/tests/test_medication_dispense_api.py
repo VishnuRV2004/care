@@ -20,6 +20,7 @@ from care.emr.resources.medication.dispense.dispense_order import (
 )
 from care.emr.resources.medication.dispense.spec import MedicationDispenseStatus
 from care.emr.resources.medication.request.spec import MedicationRequestDispenseStatus
+from care.security.authorization import AuthorizationController
 from care.security.permissions.medication import MedicationPermissions
 from care.utils.tests.base import CareAPITestBase
 
@@ -113,6 +114,70 @@ class MedicationDispenseAPITestCase(CareAPITestBase):
             requested_product=self.product_knowledge,
             requester=self.user,
         )
+
+    def test_reject_inventory_from_another_location(self):
+        """Permission at A must not authorize consuming B's inventory."""
+        self.client.force_authenticate(user=self.user)
+        self.attach_role_facility_organization_user(
+            self.facility_organization, self.user, self.role
+        )
+
+        organization_b = self.create_facility_organization(
+            facility=self.facility, name="Synthetic Pharmacy B"
+        )
+        location_b = self.create_facility_location(
+            self.facility,
+            facility_organization=organization_b,
+            name="Synthetic Location B",
+            parent=None,
+        )
+        item_b = self.create_inventory_item(
+            location=location_b, product=self.product, status="active", net_content=50
+        )
+        incoming_b = self.create_delivery_order(
+            destination=location_b, supplier=self.supplier
+        )
+        self.create_supply_delivery(
+            order=incoming_b,
+            supplied_item_quantity=Decimal(50),
+            supplied_item=self.product,
+            supplied_inventory_item=item_b,
+            status=SupplyDeliveryStatusOptions.completed.value,
+        )
+        self.location.refresh_from_db()
+        location_b.refresh_from_db()
+        item_b.refresh_from_db()
+        self.assertTrue(
+            AuthorizationController.call(
+                "can_write_location_medication_dispense", self.user, self.location
+            ),
+            "Probe fixture must permit the user to dispense at A",
+        )
+        self.assertFalse(
+            AuthorizationController.call(
+                "can_write_location_medication_dispense", self.user, location_b
+            ),
+            "Probe fixture must deny the user dispense permission at B",
+        )
+        self.assertEqual(item_b.net_content, Decimal(50))
+
+        before_count = MedicationDispense.objects.count()
+        data = self.generate_medication_dispense_data(
+            location=str(self.location.external_id),
+            item=str(item_b.external_id),
+            quantity=10,
+        )
+        response = self.client.post(self.generate_base_url(), data, format="json")
+        item_b.refresh_from_db()
+        self.assertIn(
+            response.status_code,
+            (400, 403, 404),
+            "cross-location dispense was accepted; "
+            f"HTTP={response.status_code}, B stock={item_b.net_content}, "
+            f"new dispenses={MedicationDispense.objects.count() - before_count}",
+        )
+        self.assertEqual(item_b.net_content, Decimal(50))
+        self.assertEqual(MedicationDispense.objects.count(), before_count)
 
     def create_facility_location(self, facility, facility_organization, **kwargs):
         location = baker.make(FacilityLocation, facility=facility, **kwargs)

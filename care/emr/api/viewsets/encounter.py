@@ -198,7 +198,7 @@ class EncounterViewSet(
                     "Encounter creation failed, try again after a while"
                 ) from e
             try:
-                evaluate_patient_facility_default_values(
+                instance.patient = evaluate_patient_facility_default_values(
                     instance.patient, instance.facility
                 )
                 instance.patient.build_facility_identifiers(instance.facility.id)
@@ -384,35 +384,47 @@ class EncounterViewSet(
             raise ValidationError(
                 {"identifier": "Cannot update auto maintained identifier"},
             )
-        patient_identifier = PatientIdentifier.objects.filter(
-            patient=encounter.patient, config=config, facility=encounter.facility
-        ).first()
-        if (
-            not request_data.value
-            and patient_identifier
-            and not request_data.set_default
-        ):
-            patient_identifier.delete()
-        if not patient_identifier:
-            patient_identifier = PatientIdentifier(
-                patient=encounter.patient, config=config, facility=encounter.facility
+        with transaction.atomic():
+            # Lock the config before generating count-based defaults and the patient
+            # before rebuilding its cached identifiers, including other facilities.
+            config = PatientIdentifierConfig.objects.select_for_update(no_key=True).get(
+                pk=config.pk
             )
-        if config.config.get("default_value") and request_data.set_default:
-            patient_identifier.value = evaluate_patient_default_expression(
-                config, config.config.get("default_value")
+            patient = Patient.objects.select_for_update(no_key=True).get(
+                pk=encounter.patient_id
             )
-        elif request_data.value:
-            try:
-                validate_identifier_config(
-                    {"config": config.config, "config_obj": config},
-                    request_data.value,
-                    encounter.patient,
+            value = request_data.value
+            if request_data.set_default:
+                expression = config.config.get("default_value")
+                if not expression:
+                    raise ValidationError({"value": "No default value is configured"})
+                value = evaluate_patient_default_expression(config, expression)
+                if value is not None:
+                    value = str(value)
+                if not value:
+                    raise ValidationError({"value": "Default value cannot be empty"})
+            if not value and config.config.get("required"):
+                raise ValidationError({"value": "Value is required"})
+            identifiers = PatientIdentifier.objects.filter(
+                patient=patient, config=config, facility=encounter.facility
+            )
+            if value:
+                try:
+                    validate_identifier_config(
+                        {"config": config.config, "config_obj": config}, value, patient
+                    )
+                except ValueError as e:
+                    raise ValidationError({"value": str(e)}) from e
+                patient_identifier = identifiers.first() or PatientIdentifier(
+                    patient=patient, config=config, facility=encounter.facility
                 )
-            except ValueError as e:
-                raise ValidationError({"value": str(e)}) from e
-
-        patient_identifier.value = request_data.value
-        patient_identifier.save()
+                patient_identifier.value = value
+                patient_identifier.save()
+            else:
+                for patient_identifier in identifiers:
+                    patient_identifier.delete()
+            patient.build_facility_identifiers(encounter.facility_id)
+            patient.save(update_fields=["facility_identifiers"])
         return Response({})
 
     @extend_schema(

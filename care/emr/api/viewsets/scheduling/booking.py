@@ -183,12 +183,31 @@ class TokenBookingViewSet(
             )
         return queryset
 
+    def handle_update(self, instance, request_data):
+        with transaction.atomic():
+            SchedulableResource.objects.select_for_update().get(
+                pk=instance.token_slot.resource_id
+            )
+            instance = TokenBooking.objects.select_for_update().get(pk=instance.pk)
+            if instance.status in CANCELLED_STATUS_CHOICES:
+                raise ValidationError("Cannot update a cancelled appointment")
+            return super().handle_update(instance, request_data)
+
     @classmethod
     def cancel_appointment_handler(cls, instance, request_data, user):
         request_data = CancelBookingSpec(**request_data)
-        if instance.status == BookingStatusChoices.in_consultation:
-            raise ValidationError("You cannot cancel an appointment In-Consultation")
         with transaction.atomic():
+            SchedulableResource.objects.select_for_update().get(
+                pk=instance.token_slot.resource_id
+            )
+            instance = TokenBooking.objects.select_for_update().get(pk=instance.pk)
+            instance.token_slot = TokenSlot.objects.select_for_update().get(
+                pk=instance.token_slot_id
+            )
+            if instance.status == BookingStatusChoices.in_consultation:
+                raise ValidationError(
+                    "You cannot cancel an appointment In-Consultation"
+                )
             if instance.status not in CANCELLED_STATUS_CHOICES:
                 # Free up the slot if it is not cancelled already
                 instance.token_slot.allocated -= 1
@@ -237,6 +256,22 @@ class TokenBookingViewSet(
             raise ValidationError("Cannot reschedule to the same slot")
 
         with transaction.atomic():
+            # Use the same order for moves in either direction to avoid deadlocks.
+            list(
+                SchedulableResource.objects.select_for_update()
+                .filter(
+                    pk__in=[
+                        existing_booking.token_slot.resource_id,
+                        new_slot.resource_id,
+                    ]
+                )
+                .order_by("pk")
+            )
+            existing_booking = TokenBooking.objects.select_for_update().get(
+                pk=existing_booking.pk
+            )
+            if existing_booking.status in CANCELLED_STATUS_CHOICES:
+                raise ValidationError("Cannot reschedule a cancelled appointment")
             self.cancel_appointment_handler(
                 existing_booking,
                 {

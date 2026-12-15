@@ -2,6 +2,7 @@ import datetime
 from secrets import choice
 
 import phonenumbers
+from django.test import override_settings
 from django.urls import reverse
 from phonenumbers import PhoneNumberFormat, PhoneNumberType
 from rest_framework import status
@@ -14,6 +15,7 @@ from care.emr.models.patient import (
 )
 from care.emr.models.tag_config import TagConfig
 from care.emr.resources.patient.spec import BloodGroupChoices, GenderChoices
+from care.security.authorization import AuthorizationController
 from care.security.permissions.patient import PatientPermissions
 from care.utils.tests.base import CareAPITestBase
 from care.utils.time_util import care_now
@@ -44,6 +46,91 @@ class TestPatientViewSet(CareAPITestBase):
     def setUp(self):
         """Set up test data that's needed for all tests"""
         self.base_url = reverse("patient-list")
+
+    def test_global_edit_flag_preserves_patient_read_authorization(self):
+        """Enabling global editing must not grant an unrelated user GET access."""
+        user = self.create_user(username="synthetic_unrelated_reader")
+        patient = self.create_patient(
+            name="Synthetic Patient",
+            gender=next(iter(GenderChoices)).value,
+            blood_group=next(iter(BloodGroupChoices)).value,
+            phone_number="+919876543210",
+            year_of_birth=1990,
+        )
+        self.client.force_authenticate(user=user)
+        self.assertFalse(user.is_superuser)
+        self.assertFalse(
+            AuthorizationController.call("can_view_patient_obj", user, patient)
+        )
+        self.assertFalse(
+            AuthorizationController.call("can_view_clinical_data", user, patient)
+        )
+        url = reverse("patient-detail", kwargs={"external_id": patient.external_id})
+        with override_settings(PATIENT_GLOBAL_EDIT_ACCESS_ENABLED=False):
+            control = self.client.get(url)
+        self.assertIn(
+            control.status_code, (403, 404), "Control must deny patient access"
+        )
+        with override_settings(PATIENT_GLOBAL_EDIT_ACCESS_ENABLED=True):
+            response = self.client.get(url)
+        self.assertIn(
+            response.status_code,
+            (403, 404),
+            "global-edit flag granted unrelated patient read; "
+            f"HTTP={response.status_code}",
+        )
+
+    @override_settings(PATIENT_GLOBAL_EDIT_ACCESS_ENABLED=True)
+    def test_global_patient_writer_still_requires_read_permission(self):
+        user = self.create_user()
+        facility = self.create_facility(user=user)
+        organization = self.create_facility_organization(facility=facility)
+        role = self.create_role_with_permissions(
+            [PatientPermissions.can_write_patient.name]
+        )
+        self.attach_role_facility_organization_user(organization, user, role)
+        patient = self.create_patient()
+        self.client.force_authenticate(user=user)
+        self.assertTrue(
+            AuthorizationController.call("can_write_patient_obj", user, patient)
+        )
+        self.assertFalse(
+            AuthorizationController.call("can_view_patient_obj", user, patient)
+        )
+        response = self.client.get(
+            reverse("patient-detail", kwargs={"external_id": patient.external_id})
+        )
+        self.assertIn(response.status_code, (403, 404))
+        # Direct association with a write-only role must not grant detail reads.
+        PatientUser.objects.create(user=user, patient=patient, role=role)
+        patient.save()
+        response = self.client.get(
+            reverse("patient-detail", kwargs={"external_id": patient.external_id})
+        )
+        self.assertEqual(response.status_code, 403)
+        response = self.client.patch(
+            reverse("patient-detail", kwargs={"external_id": patient.external_id}),
+            {"name": "Updated Synthetic Patient"},
+            format="json",
+        )
+        self.assertEqual(response.status_code, 200)
+        patient.refresh_from_db()
+        self.assertEqual(patient.name, "Updated Synthetic Patient")
+
+    @override_settings(PATIENT_GLOBAL_EDIT_ACCESS_ENABLED=True)
+    def test_patient_reader_retains_detail_access(self):
+        user = self.create_user()
+        patient = self.create_patient()
+        role = self.create_role_with_permissions(
+            [PatientPermissions.can_list_patients.name]
+        )
+        PatientUser.objects.create(user=user, patient=patient, role=role)
+        patient.save()
+        self.client.force_authenticate(user=user)
+        response = self.client.get(
+            reverse("patient-detail", kwargs={"external_id": patient.external_id})
+        )
+        self.assertEqual(response.status_code, 200)
 
     def generate_patient_data(self, geo_organization, **kwargs):
         data = {
@@ -644,6 +731,55 @@ class TestPatientViewSet(CareAPITestBase):
                 patient__external_id=patient_id, config=config, value="ID-12345"
             ).exists()
         )
+
+    def test_update_unchanged_unique_identifier_and_delete(self):
+        patient_id, _, _, _ = self._setup_patient_with_write_permission()
+        config = PatientIdentifierConfig.objects.create(
+            status="active",
+            config={
+                "use": "official",
+                "system": "test-unique",
+                "required": False,
+                "unique": True,
+                "regex": "",
+                "display": "Unique Identifier",
+            },
+        )
+        url = reverse("patient-update-identifier", kwargs={"external_id": patient_id})
+        retained_identifier = None
+        for value in ("UNCHANGED", "UNCHANGED", "", ""):
+            with self.subTest(value=value):
+                response = self.client.post(
+                    url,
+                    {"config": str(config.external_id), "value": value},
+                    format="json",
+                )
+                self.assertEqual(response.status_code, 200)
+                identifiers = PatientIdentifier.objects.filter(
+                    patient__external_id=patient_id, config=config
+                )
+                self.assertEqual(identifiers.count(), 1 if value else 0)
+                self.assertEqual(
+                    [
+                        identifier["value"]
+                        for identifier in response.data["instance_identifiers"]
+                    ],
+                    [value] if value else [],
+                )
+                if value:
+                    retained_identifier = identifiers.get()
+                else:
+                    retained = PatientIdentifier._base_manager.get(  # noqa: SLF001
+                        pk=retained_identifier.pk
+                    )
+                    self.assertTrue(retained.deleted)
+                    self.assertEqual(retained.value, "UNCHANGED")
+                    self.assertEqual(
+                        retained.external_id, retained_identifier.external_id
+                    )
+                    self.assertEqual(
+                        retained.created_date, retained_identifier.created_date
+                    )
 
     def test_update_identifier_auto_maintained(self):
         patient_id, _, _, _ = self._setup_patient_with_write_permission()
