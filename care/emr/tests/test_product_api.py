@@ -10,6 +10,7 @@ from care.emr.resources.inventory.product_knowledge.spec import (
 )
 from care.security.permissions.product import ProductPermissions
 from care.utils.tests.base import CareAPITestBase
+from care.utils.time_util import care_now
 
 
 class ProductAPITest(CareAPITestBase):
@@ -289,33 +290,54 @@ class ProductAPITest(CareAPITestBase):
             str(charge_item_definition.external_id),
         )
 
-    def test_update_product_can_clear_expiration_date_and_pack_size(self):
+    def create_product_of_type(self, product_type, **fields):
+        product_knowledge = baker.make(
+            "emr.ProductKnowledge",
+            slug=f"f-{self.facility.external_id}-{product_type}",
+            **self.generate_product_knowledge_data(
+                facility=self.facility,
+                product_type=product_type,
+                category=self.resource_category,
+            ),
+        )
+        product = self.create_product(
+            facility=self.facility,
+            product_knowledge=product_knowledge,
+            charge_item_definition=self.charge_item_definition,
+        )
+        for field, value in fields.items():
+            setattr(product, field, value)
+        product.save()
+        return product
+
+    def put_product(self, product, **data):
+        return self.client.put(
+            self.get_details_url(
+                product=product.external_id, facility=self.facility.external_id
+            ),
+            {"extensions": {}, **data},
+            format="json",
+        )
+
+    def test_update_consumable_can_clear_expiration_date_and_pack_size(self):
         self.client.force_authenticate(user=self.user)
         self.attach_role_facility_organization_user(
             user=self.user,
             facility_organization=self.facility_organization,
             role=self.role,
         )
-        product = self.create_product(
-            facility=self.facility,
-            product_knowledge=self.product_knowledge,
-            charge_item_definition=self.charge_item_definition,
+        product = self.create_product_of_type(
+            ProductTypeOptions.consumable.value, standard_pack_size=12
         )
-        product.standard_pack_size = 12
-        product.save(update_fields=["standard_pack_size"])
         url = self.get_details_url(
             product=product.external_id, facility=self.facility.external_id
         )
 
-        response = self.client.put(
-            url,
-            {
-                "status": ProductStatusOptions.active.value,
-                "expiration_date": None,
-                "standard_pack_size": None,
-                "extensions": {},
-            },
-            format="json",
+        response = self.put_product(
+            product,
+            status=ProductStatusOptions.active.value,
+            expiration_date=None,
+            standard_pack_size=None,
         )
 
         self.assertEqual(response.status_code, 200)
@@ -328,6 +350,150 @@ class ProductAPITest(CareAPITestBase):
         self.assertEqual(saved.status_code, 200)
         self.assertIsNone(saved.data["expiration_date"])
         self.assertIsNone(saved.data["standard_pack_size"])
+
+    def test_update_cannot_remove_expiration_date_of_medicine_or_nutrition(self):
+        self.client.force_authenticate(user=self.superuser)
+        for product_type in (
+            ProductTypeOptions.medication.value,
+            ProductTypeOptions.nutritional_product.value,
+        ):
+            product = self.create_product_of_type(product_type, standard_pack_size=12)
+            expiration_date = product.expiration_date
+            # Retiring the product is no way around the rule either.
+            for status in (
+                ProductStatusOptions.active.value,
+                ProductStatusOptions.inactive.value,
+            ):
+                with self.subTest(product_type=product_type, status=status):
+                    response = self.put_product(
+                        product,
+                        status=status,
+                        expiration_date=None,
+                        standard_pack_size=None,
+                    )
+
+                    self.assertEqual(response.status_code, 400)
+                    self.assertIn("cannot be removed", str(response.data))
+                    product.refresh_from_db()
+                    self.assertEqual(product.expiration_date, expiration_date)
+                    self.assertEqual(product.standard_pack_size, 12)
+                    self.assertEqual(product.status, ProductStatusOptions.active.value)
+
+    def test_update_medicine_can_change_expiration_date(self):
+        self.client.force_authenticate(user=self.superuser)
+        product = self.create_product_of_type(ProductTypeOptions.medication.value)
+        new_date = product.expiration_date + datetime.timedelta(days=90)
+
+        response = self.put_product(
+            product,
+            status=ProductStatusOptions.active.value,
+            expiration_date=new_date.isoformat(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.expiration_date, new_date)
+
+    def test_update_undated_medicine_stays_editable_and_can_be_retired(self):
+        """Products saved without a date before the rule existed are not locked."""
+        self.client.force_authenticate(user=self.superuser)
+        product = self.create_product_of_type(
+            ProductTypeOptions.medication.value, expiration_date=None
+        )
+
+        response = self.put_product(
+            product,
+            status=ProductStatusOptions.active.value,
+            batch={"lot_number": "corrected-lot"},
+            expiration_date=None,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.batch["lot_number"], "corrected-lot")
+        self.assertIsNone(product.expiration_date)
+
+        response = self.put_product(
+            product, status=ProductStatusOptions.inactive.value, expiration_date=None
+        )
+
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.status, ProductStatusOptions.inactive.value)
+        self.assertIsNone(product.expiration_date)
+
+    def test_update_undated_medicine_needs_expiration_date_to_be_activated(self):
+        self.client.force_authenticate(user=self.superuser)
+        product = self.create_product_of_type(
+            ProductTypeOptions.medication.value,
+            expiration_date=None,
+            status=ProductStatusOptions.inactive.value,
+        )
+
+        for payload in ({}, {"expiration_date": None}):
+            with self.subTest(payload=payload):
+                response = self.put_product(
+                    product, status=ProductStatusOptions.active.value, **payload
+                )
+
+                self.assertEqual(response.status_code, 400)
+                self.assertIn("required to activate", str(response.data))
+                product.refresh_from_db()
+                self.assertEqual(product.status, ProductStatusOptions.inactive.value)
+
+        expiration_date = care_now() + datetime.timedelta(days=30)
+        response = self.put_product(
+            product,
+            status=ProductStatusOptions.active.value,
+            expiration_date=expiration_date.isoformat(),
+        )
+
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.status, ProductStatusOptions.active.value)
+        self.assertEqual(product.expiration_date, expiration_date)
+
+    def test_update_undated_consumable_can_be_activated(self):
+        self.client.force_authenticate(user=self.superuser)
+        product = self.create_product_of_type(
+            ProductTypeOptions.consumable.value,
+            expiration_date=None,
+            status=ProductStatusOptions.inactive.value,
+        )
+
+        response = self.put_product(product, status=ProductStatusOptions.active.value)
+
+        self.assertEqual(response.status_code, 200)
+        product.refresh_from_db()
+        self.assertEqual(product.status, ProductStatusOptions.active.value)
+        self.assertIsNone(product.expiration_date)
+
+    def test_upsert_cannot_remove_expiration_date_of_medicine(self):
+        self.client.force_authenticate(user=self.superuser)
+        product = self.create_product_of_type(ProductTypeOptions.medication.value)
+        expiration_date = product.expiration_date
+
+        response = self.client.post(
+            reverse(
+                "product-upsert",
+                kwargs={"facility_external_id": self.facility.external_id},
+            ),
+            {
+                "datapoints": [
+                    {
+                        "id": str(product.external_id),
+                        "status": ProductStatusOptions.active.value,
+                        "expiration_date": None,
+                        "extensions": {},
+                    }
+                ]
+            },
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 400)
+        product.refresh_from_db()
+        self.assertEqual(product.expiration_date, expiration_date)
 
     def test_update_product_preserves_omitted_expiration_date_and_pack_size(self):
         self.client.force_authenticate(user=self.user)

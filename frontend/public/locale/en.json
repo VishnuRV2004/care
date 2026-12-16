@@ -2301,6 +2301,7 @@
   "expiration_date": "Expiration Date",
   "expiration_date_description": "The date after which this product should not be used",
   "expiration_date_must_be_after_manufacture_date": "Expiration date must be after manufacture date",
+  "expiration_date_required_for_product_type": "Expiration date is required for medicines and nutritional products",
   "expired": "Expired",
   "expired_lots_hidden_one": "{{count}} lot is expired or expiring soon and is hidden as it cannot be dispensed.",
   "expired_lots_hidden_other": "{{count}} lots are expired or expiring soon and are hidden as they cannot be dispensed.",

@@ -12,7 +12,9 @@ from care.emr.api.viewsets.base import (
 )
 from care.emr.models.product import Product
 from care.emr.resources.inventory.product.spec import (
+    EXPIRY_REQUIRED_PRODUCT_TYPES,
     ProductReadSpec,
+    ProductStatusOptions,
     ProductUpdateSpec,
     ProductWriteSpec,
 )
@@ -59,6 +61,39 @@ class ProductViewSet(
             and instance.charge_item_definition.facility != instance.facility
         ):
             raise ValidationError("Invalid Charge Item")
+
+    def validate_data(self, instance, model_obj=None):
+        if model_obj is None:
+            # Creation is not checked here: stock receiving asks for the date
+            # itself, and corrections of older deliveries may carry products
+            # that never had one.
+            return
+        self.validate_expiration_date_update(instance, model_obj)
+
+    def validate_expiration_date_update(self, instance, product):
+        if (
+            instance.expiration_date is not None
+            or product.product_knowledge.product_type
+            not in EXPIRY_REQUIRED_PRODUCT_TYPES
+        ):
+            return
+        if product.expiration_date is not None:
+            if "expiration_date" in instance.model_fields_set:
+                raise ValidationError(
+                    "The expiry date of a medication or nutritional product "
+                    "cannot be removed"
+                )
+            return
+        # Undated products of these types predate this rule. They stay editable
+        # and can be retired, but cannot be put back into use without a date.
+        if (
+            instance.status == ProductStatusOptions.active
+            and product.status != ProductStatusOptions.active.value
+        ):
+            raise ValidationError(
+                "An expiry date is required to activate a medication or "
+                "nutritional product"
+            )
 
     def perform_create(self, instance):
         instance.facility = self.get_facility_obj()

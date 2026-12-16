@@ -1,8 +1,15 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { format } from "date-fns";
-import { useImperativeHandle, useState } from "react";
-import { useForm } from "react-hook-form";
+import { t as translate } from "i18next";
+import {
+  useCallback,
+  useEffect,
+  useImperativeHandle,
+  useMemo,
+  useState,
+} from "react";
+import { useForm, useWatch } from "react-hook-form";
 import { useTranslation } from "react-i18next";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -55,11 +62,13 @@ import {
   ProductRead,
   ProductStatusOptions,
   ProductUpdate,
+  productTypeRequiresExpiry,
 } from "@/types/inventory/product/product";
 import productApi from "@/types/inventory/product/productApi";
 import {
   ProductKnowledgeBase,
   ProductKnowledgeStatus,
+  ProductKnowledgeType,
 } from "@/types/inventory/productKnowledge/productKnowledge";
 import productKnowledgeApi from "@/types/inventory/productKnowledge/productKnowledgeApi";
 import { round, zodDecimal } from "@/Utils/decimal";
@@ -67,7 +76,7 @@ import mutate from "@/Utils/request/mutate";
 import query from "@/Utils/request/query";
 import { goBack, parseLocalDate } from "@/Utils/utils";
 
-const formSchema = z.object({
+const baseFormSchema = z.object({
   status: z.enum(ProductStatusOptions),
   product_knowledge: z.string().min(1, "Product Knowledge is required"),
   charge_item_definition: z.string().optional(),
@@ -80,6 +89,21 @@ const formSchema = z.object({
   standard_pack_size: z.number().min(0).optional(),
   purchase_price: zodDecimal({ min: 0 }).optional().nullable(),
 });
+
+type ProductFormValues = z.infer<typeof baseFormSchema>;
+
+const createFormSchema = (
+  isExpirationDateRequired: (status: ProductStatusOptions) => boolean,
+) =>
+  baseFormSchema.superRefine(({ status, expiration_date }, context) => {
+    if (!expiration_date && isExpirationDateRequired(status)) {
+      context.addIssue({
+        code: "custom",
+        path: ["expiration_date"],
+        message: translate("expiration_date_required_for_product_type"),
+      });
+    }
+  });
 
 export default function ProductForm({
   facilityId,
@@ -179,6 +203,8 @@ export function ProductFormContent({
   const queryClient = useQueryClient();
   const isEditMode = Boolean(productId);
   const [createCidOpen, setCreateCidOpen] = useState(false);
+  const [selectedProductType, setSelectedProductType] =
+    useState<ProductKnowledgeType>();
   const [selectedChargeItemDefinition, setSelectedChargeItemDefinition] =
     useState<ChargeItemDefinitionRead | null>(
       (existingData?.charge_item_definition as ChargeItemDefinitionRead) ||
@@ -220,6 +246,25 @@ export function ProductFormContent({
           ...(existingProductKnowledge ? [existingProductKnowledge] : []),
         ];
 
+  const productType =
+    existingData?.product_knowledge.product_type ??
+    existingProductKnowledge?.product_type ??
+    selectedProductType;
+  const hadExpirationDate = Boolean(existingData?.expiration_date);
+  // A date that is already recorded can never be removed. A product saved
+  // without one before this rule existed can still be retired, but needs a
+  // date to stay in use.
+  const isExpirationDateRequired = useCallback(
+    (status: ProductStatusOptions) =>
+      productTypeRequiresExpiry(productType) &&
+      (hadExpirationDate || status === ProductStatusOptions.active),
+    [productType, hadExpirationDate],
+  );
+  const formSchema = useMemo(
+    () => createFormSchema(isExpirationDateRequired),
+    [isExpirationDateRequired],
+  );
+
   const form = useForm({
     resolver: zodResolver(formSchema),
     defaultValues:
@@ -243,6 +288,15 @@ export function ProductFormContent({
             product_knowledge: slug,
           },
   });
+  const expirationDateRequired = isExpirationDateRequired(
+    useWatch({ control: form.control, name: "status" }),
+  );
+  const { isSubmitted } = form.formState;
+  useEffect(() => {
+    // The requirement follows the status and the selected product, so a
+    // message shown for the date must not outlive a change to either.
+    if (isSubmitted) form.trigger("expiration_date");
+  }, [expirationDateRequired, isSubmitted, form]);
   const { mutate: createProduct, isPending: isCreating } = useMutation({
     mutationFn: mutate(productApi.createProduct, {
       pathParams: { facilityId },
@@ -275,7 +329,7 @@ export function ProductFormContent({
     },
   }));
   const isPending = isCreating || isUpdating;
-  function onSubmit(data: z.infer<typeof formSchema>) {
+  function onSubmit(data: ProductFormValues) {
     // Format the data for API submission
     const formattedData = {
       ...data,
@@ -356,7 +410,10 @@ export function ProductFormContent({
                         value={productKnowledgeData?.find(
                           (pk) => pk.slug === field.value,
                         )}
-                        onChange={(selected) => field.onChange(selected?.slug)}
+                        onChange={(selected) => {
+                          field.onChange(selected?.slug);
+                          setSelectedProductType(selected?.product_type);
+                        }}
                         className="border-gray-300 font-normal text-gray-700"
                       />
                     </FormControl>
@@ -393,7 +450,9 @@ export function ProductFormContent({
               name="expiration_date"
               render={({ field }) => (
                 <FormItem className="flex flex-col">
-                  <FormLabel>{t("expiration_date")}</FormLabel>
+                  <FormLabel aria-required={expirationDateRequired}>
+                    {t("expiration_date")}
+                  </FormLabel>
                   <FormControl>
                     <Input
                       {...field}

@@ -11,7 +11,10 @@ from care.emr.models.product import Product
 from care.emr.models.product_knowledge import ProductKnowledge
 from care.emr.resources.base import EMRResource
 from care.emr.resources.charge_item_definition.spec import ChargeItemDefinitionReadSpec
-from care.emr.resources.inventory.product_knowledge.spec import ProductKnowledgeReadSpec
+from care.emr.resources.inventory.product_knowledge.spec import (
+    ProductKnowledgeReadSpec,
+    ProductTypeOptions,
+)
 from care.utils.shortcuts import get_object_or_404
 
 
@@ -19,6 +22,16 @@ class ProductStatusOptions(str, Enum):
     active = "active"
     inactive = "inactive"
     entered_in_error = "entered_in_error"
+
+
+# Stock of these types is dispensed against its expiry date. Consumables such as
+# gloves may have none.
+EXPIRY_REQUIRED_PRODUCT_TYPES = frozenset(
+    {
+        ProductTypeOptions.medication.value,
+        ProductTypeOptions.nutritional_product.value,
+    }
+)
 
 
 class ProductBatch(BaseModel):

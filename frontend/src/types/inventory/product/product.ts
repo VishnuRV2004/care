@@ -1,5 +1,8 @@
 import { ChargeItemDefinitionBase } from "@/types/billing/chargeItemDefinition/chargeItemDefinition";
-import { ProductKnowledgeBase } from "@/types/inventory/productKnowledge/productKnowledge";
+import {
+  ProductKnowledgeBase,
+  ProductKnowledgeType,
+} from "@/types/inventory/productKnowledge/productKnowledge";
 
 export enum ProductStatusOptions {
   active = "active",
@@ -12,6 +15,14 @@ export const PRODUCT_STATUS_COLORS = {
   inactive: "secondary",
   entered_in_error: "destructive",
 } as const satisfies Record<ProductStatusOptions, string>;
+
+/**
+ * Medicines and nutritional products are dispensed against their expiry date,
+ * so they must carry one. Consumables such as gloves may have none.
+ */
+export const productTypeRequiresExpiry = (productType?: ProductKnowledgeType) =>
+  productType === ProductKnowledgeType.medication ||
+  productType === ProductKnowledgeType.nutritional_product;
 
 export type ProductBatch = {
   lot_number?: string;
