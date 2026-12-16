@@ -1,4 +1,7 @@
+from datetime import date
+
 from django.db.models import Q
+from django.utils import timezone
 from django.utils.decorators import method_decorator
 from django_filters import BooleanFilter, CharFilter, FilterSet, NumberFilter
 from django_filters import rest_framework as filters
@@ -7,7 +10,7 @@ from drf_spectacular.utils import extend_schema
 from rest_framework import filters as drf_filters
 from rest_framework import serializers
 from rest_framework.decorators import action, parser_classes
-from rest_framework.exceptions import PermissionDenied
+from rest_framework.exceptions import PermissionDenied, ValidationError
 from rest_framework.parsers import MultiPartParser
 from rest_framework.response import Response
 
@@ -15,6 +18,13 @@ from care.emr.api.viewsets.base import EMRModelReadOnlyViewSet, EMRModelViewSet
 from care.emr.models import Organization, SchedulableResource
 from care.emr.models.facility_config import FacilityMonetoryConfig
 from care.emr.models.organization import FacilityOrganizationUser, OrganizationUser
+from care.emr.resources.facility.sales_summary import (
+    CLINIC_TIMEZONE,
+    MAX_REPORT_YEAR,
+    MIN_REPORT_YEAR,
+    can_view_sales_summary,
+    get_sales_summary,
+)
 from care.emr.resources.facility.spec import (
     FacilityCreateSpec,
     FacilityInvoiceExpressionSpec,
@@ -105,6 +115,28 @@ class FacilityViewSet(EMRModelViewSet):
     def authorize_create(self, instance):
         if not AuthorizationController.call("can_create_facility", self.request.user):
             raise PermissionDenied("You do not have permission to create Facilities")
+
+    @action(methods=["GET"], detail=True)
+    def sales_summary(self, request, *args, **kwargs):
+        facility = self.get_object()
+        if not can_view_sales_summary(request.user, facility):
+            raise PermissionDenied("Only clinic owners can view the sales dashboard")
+        raw_date = request.query_params.get("date")
+        try:
+            selected_date = (
+                date.fromisoformat(raw_date)
+                if raw_date
+                else timezone.localdate(timezone=CLINIC_TIMEZONE)
+            )
+            if raw_date and selected_date.isoformat() != raw_date:
+                raise ValueError
+            if not MIN_REPORT_YEAR <= selected_date.year <= MAX_REPORT_YEAR:
+                raise ValueError
+        except ValueError as exc:
+            raise ValidationError(
+                {"date": "Use YYYY-MM-DD between 2000 and 2100"}
+            ) from exc
+        return Response(get_sales_summary(facility, selected_date))
 
     def authorize_update(self, request_obj, model_instance):
         if not AuthorizationController.call(

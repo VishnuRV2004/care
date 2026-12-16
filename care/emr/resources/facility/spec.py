@@ -199,6 +199,17 @@ class FacilityReadSpec(ExtensionListRenderer, FacilityBaseSpec):
 class FacilityRetrieveSpec(
     ExtensionRetrieveRenderer, FacilityReadSpec, FacilityPermissionsMixin
 ):
+    can_view_sales_summary: bool = False
+
+    @classmethod
+    def perform_extra_user_serialization(cls, mapping, obj, user=None, *args, **kwargs):
+        from care.emr.resources.facility.sales_summary import can_view_sales_summary
+
+        super().perform_extra_user_serialization(mapping, obj, user, *args, **kwargs)
+        mapping["can_view_sales_summary"] = bool(
+            user and can_view_sales_summary(user, obj)
+        )
+
     flags: list[str] = []
     discount_codes: list[dict] = []
     discount_monetary_components: list[dict] = []

@@ -41,6 +41,8 @@ import { HrefLink } from "@/lib/router/HrefLink";
 import facilityApi from "@/types/facility/facilityApi";
 import careConfig from "@careConfig";
 
+import OwnerSalesDashboard from "./OwnerSalesDashboard";
+
 function isExternalLink(href: string) {
   try {
     return (
@@ -166,6 +168,10 @@ export function FacilityOverview({ facilityId }: FacilityOverviewProps) {
             <p className="text-soft-foreground">{t("welcome_back")}</p>
           </div>
         </div>
+
+        {facilityData?.can_view_sales_summary && (
+          <OwnerSalesDashboard facilityId={facilityId} />
+        )}
 
         {/* Quick Actions Section */}
         <div className="">
